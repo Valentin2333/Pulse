@@ -1,1 +1,203 @@
 @import "tailwindcss";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+/*
+ * Design tokens. Components use the semantic utilities below (bg-surface, text-fg-muted,
+ * border-line, text-good-fg …) so light/dark switch in one place.
+ */
+:root {
+  color-scheme: light;
+  --bg: #f6f6f4;
+  --surface: #ffffff;
+  --surface-2: #f4f4f2;
+  --surface-3: #ebebe8;
+  --line: #e7e6e2;
+  --line-strong: #d4d3ce;
+  --fg: #111110;
+  --fg-muted: #57564f;
+  --fg-subtle: #6d6c66;
+  --accent: #2563eb;
+  --accent-fg: #1d4fbf;
+  --accent-soft: #eaf1fd;
+  --ring: #2a78d6;
+
+  --good: #0ca30c;
+  --good-fg: #11692a;
+  --good-soft: #e8f5eb;
+  --good-line: #c3e4cb;
+  --warn: #e39a00;
+  --warn-fg: #855200;
+  --warn-soft: #fdf3dd;
+  --warn-line: #f1d9a2;
+  --crit: #d03b3b;
+  --crit-fg: #b0231f;
+  --crit-soft: #fdeceb;
+  --crit-line: #f4c8c6;
+  --neutral-soft: #f0efec;
+
+  /* Chart chrome + categorical series (validated with the dataviz palette validator). */
+  --chart-grid: #eceae6;
+  --chart-axis: #d4d3ce;
+  --series-1: #2a78d6;
+  --series-2: #eb6834;
+  --series-3: #1baf7a;
+
+  --shadow-card: 0 1px 2px rgb(16 16 15 / 0.04), 0 1px 1px rgb(16 16 15 / 0.02);
+  --shadow-pop: 0 8px 24px -6px rgb(16 16 15 / 0.14), 0 2px 6px rgb(16 16 15 / 0.06);
+}
+
+.dark {
+  color-scheme: dark;
+  --bg: #09090a;
+  --surface: #131315;
+  --surface-2: #1a1a1d;
+  --surface-3: #232327;
+  --line: #242428;
+  --line-strong: #34343a;
+  --fg: #f3f3f1;
+  --fg-muted: #b2b1aa;
+  --fg-subtle: #918f89;
+  --accent: #4f8ff7;
+  --accent-fg: #7fb0ff;
+  --accent-soft: rgb(79 143 247 / 0.14);
+  --ring: #5b9bf0;
+
+  --good: #0ca30c;
+  --good-fg: #5fd27e;
+  --good-soft: rgb(12 163 12 / 0.13);
+  --good-line: rgb(95 210 126 / 0.28);
+  --warn: #fab219;
+  --warn-fg: #f4c15a;
+  --warn-soft: rgb(250 178 25 / 0.12);
+  --warn-line: rgb(244 193 90 / 0.28);
+  --crit: #e5484d;
+  --crit-fg: #ff8b85;
+  --crit-soft: rgb(229 72 77 / 0.14);
+  --crit-line: rgb(255 139 133 / 0.3);
+  --neutral-soft: #222225;
+
+  --chart-grid: #232326;
+  --chart-axis: #38383d;
+  --series-1: #3987e5;
+  --series-2: #d95926;
+  --series-3: #199e70;
+
+  --shadow-card: 0 1px 0 rgb(255 255 255 / 0.03) inset, 0 1px 2px rgb(0 0 0 / 0.4);
+  --shadow-pop: 0 10px 30px -8px rgb(0 0 0 / 0.6), 0 2px 6px rgb(0 0 0 / 0.4);
+}
+
+@theme inline {
+  --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-geist-mono), ui-monospace, monospace;
+
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-surface-3: var(--surface-3);
+  --color-line: var(--line);
+  --color-line-strong: var(--line-strong);
+  --color-fg: var(--fg);
+  --color-fg-muted: var(--fg-muted);
+  --color-fg-subtle: var(--fg-subtle);
+  --color-accent: var(--accent);
+  --color-accent-fg: var(--accent-fg);
+  --color-accent-soft: var(--accent-soft);
+  --color-ring: var(--ring);
+  --color-good: var(--good);
+  --color-good-fg: var(--good-fg);
+  --color-good-soft: var(--good-soft);
+  --color-good-line: var(--good-line);
+  --color-warn: var(--warn);
+  --color-warn-fg: var(--warn-fg);
+  --color-warn-soft: var(--warn-soft);
+  --color-warn-line: var(--warn-line);
+  --color-crit: var(--crit);
+  --color-crit-fg: var(--crit-fg);
+  --color-crit-soft: var(--crit-soft);
+  --color-crit-line: var(--crit-line);
+  --color-neutral-soft: var(--neutral-soft);
+  --color-series-1: var(--series-1);
+  --color-series-2: var(--series-2);
+  --color-series-3: var(--series-3);
+
+  --shadow-card: var(--shadow-card);
+  --shadow-pop: var(--shadow-pop);
+}
+
+@layer base {
+  html {
+    background-color: var(--bg);
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+  }
+
+  body {
+    background-color: var(--bg);
+    color: var(--fg);
+    font-family: var(--font-sans);
+    font-feature-settings: "cv11", "ss01";
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
+  }
+
+  ::selection {
+    background-color: var(--accent-soft);
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+    border-radius: 4px;
+  }
+
+  /* Recharts focus outline on the svg wrapper is noisy; the chart has its own text summary. */
+  .recharts-wrapper:focus,
+  .recharts-surface:focus {
+    outline: none;
+  }
+}
+
+@layer utilities {
+  .tabular {
+    font-variant-numeric: tabular-nums;
+  }
+
+  .scrollbar-none {
+    scrollbar-width: none;
+  }
+
+  .scrollbar-none::-webkit-scrollbar {
+    display: none;
+  }
+
+  .pb-safe {
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+}
+
+@keyframes pulse-soft {
+  50% {
+    opacity: 0.55;
+  }
+}
+
+.skeleton {
+  background-color: var(--surface-3);
+  border-radius: 6px;
+  animation: pulse-soft 1.6s ease-in-out infinite;
+}
+
+/* biome-ignore-start lint/complexity/noImportantStyles: reduced motion must win over component transitions. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+/* biome-ignore-end lint/complexity/noImportantStyles: reduced motion must win over component transitions. */
