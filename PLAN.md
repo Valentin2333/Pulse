@@ -3,7 +3,7 @@
 > Portfolio demo. All data is simulated. No real company names, logos or branding.
 > A "Demo – simulated data" badge is visible in the app header on every page.
 
-Status: **DRAFT – awaiting confirmation**
+Status: **Confirmed 2026-12-08 – building** (fixture mode first; Supabase wiring ready, connected later)
 
 ---
 
@@ -151,10 +151,15 @@ Screenshots (light + dark), run locally (fixture mode and Supabase mode), metric
 
 | Step | Owner | Status |
 |---|---|---|
-| PLAN.md | Lead | ✅ draft |
-| Scaffold, schema, types | Architect | ⏳ |
-| Seed generator | Data | ⏳ |
-| Analytics + tests | Analytics | ⏳ |
-| Pages + components | Frontend | ⏳ |
-| E2E, QA pass | QA | ⏳ |
+| PLAN.md | Lead | ✅ confirmed |
+| Scaffold, schema, types | Architect | ✅ committed |
+| Seed generator | Data | ✅ committed (14 tests; NRR 113.0%, GRR 90.5%) |
+| Analytics + tests | Analytics | ✅ committed (96 tests) |
+| Pages + components | Frontend | ✅ committed (verified at 1440/834/390 px, light + dark) |
+| E2E, QA pass | QA | 🔄 in progress |
 | README + screenshots | Lead/QA | ⏳ |
+
+### Review notes
+- Churned partners show a neutral "Churned" chip instead of a health score and are excluded from renewals (lead review of data agent report).
+- Alert messages use formatted dates ("9 Jan 2027").
+- `devIndicators` and Next 16 `agentRules` disabled in next.config.ts.
