@@ -118,7 +118,12 @@ export function HealthScoreCard({ health }: { health: HealthScore }) {
                   : health.band === "amber"
                     ? "40–69 points"
                     : "Below 40 points"}
-                {lost ? ` · biggest gap: ${lost.c.label.toLowerCase()}` : ""}
+                {lost ? (
+                  <>
+                    {" · biggest gap: "}
+                    <span className="whitespace-nowrap">{lost.c.label.toLowerCase()}</span>
+                  </>
+                ) : null}
               </p>
             </div>
           </div>

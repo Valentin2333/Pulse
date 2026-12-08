@@ -92,7 +92,7 @@ export function KpiTiles({ kpis, livePartners }: { kpis: PortfolioKpis; livePart
       />
       <KpiTile
         testId="kpi-at-risk"
-        label="Partners at risk"
+        label="Needs attention"
         icon={<ShieldAlert className={iconClass} />}
         value={
           <>
@@ -107,7 +107,7 @@ export function KpiTiles({ kpis, livePartners }: { kpis: PortfolioKpis; livePart
             >
               {kpis.activeAlerts}
             </span>{" "}
-            active {kpis.activeAlerts === 1 ? "alert" : "alerts"}
+            active {kpis.activeAlerts === 1 ? "alert" : "alerts"} · red health or high risk
           </span>
         }
       />

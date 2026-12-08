@@ -3,7 +3,7 @@
 import { ArrowDownNarrowWide, ArrowUpNarrowWide, Loader2, Search, X } from "lucide-react";
 import type { Route } from "next";
 import { useRouter } from "next/navigation";
-import { type ReactNode, useEffect, useRef, useTransition } from "react";
+import { type ReactNode, useEffect, useOptimistic, useRef, useTransition } from "react";
 import { bandLabel, typeLabel } from "@/components/ui/labels";
 import {
   bandFilters,
@@ -63,6 +63,8 @@ function SelectField({
 export function FilterBar({ params, total }: { params: PortfolioParams; total: number }) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
+  // Tick the box immediately; the URL (and server render) catches up inside the transition.
+  const [showChurned, setShowChurned] = useOptimistic(params.churned === "1");
   const inputRef = useRef<HTMLInputElement>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
 
@@ -205,8 +207,16 @@ export function FilterBar({ params, total }: { params: PortfolioParams; total: n
         <label className="inline-flex cursor-pointer select-none items-center gap-2 text-fg-muted text-sm">
           <input
             type="checkbox"
-            checked={params.churned === "1"}
-            onChange={(e) => navigate({ churned: e.target.checked ? "1" : "0" })}
+            checked={showChurned}
+            onChange={(e) => {
+              const checked = e.target.checked;
+              startTransition(() => {
+                setShowChurned(checked);
+                router.replace(portfolioHref(params, { churned: checked ? "1" : "0" }) as Route, {
+                  scroll: false,
+                });
+              });
+            }}
             className="size-4 rounded border-line-strong accent-[var(--accent)]"
           />
           Show churned
