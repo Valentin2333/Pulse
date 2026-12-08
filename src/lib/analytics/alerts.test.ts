@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { addDays } from "@/lib/as-of";
 import type { DailyMetric, Escalation, Note } from "@/lib/types";
 import { type AlertInput, computeAlerts } from "./alerts";
+import { formatDay } from "./format";
 import { ASOF, makeEscalation, makeNote, makePartner, PID, twoWindows } from "./test-helpers";
 import type { Alert, AlertRule } from "./types";
 
@@ -139,7 +140,7 @@ describe("computeAlerts", () => {
         "RENEWAL_WITH_ESCALATIONS",
       );
       expect(a?.message).toBe(
-        `The contract renews in 42 days (${addDays(ASOF, 42)}) while 2 escalations are still open, 1 of them high severity.`,
+        `The contract renews in 42 days (${formatDay(addDays(ASOF, 42))}) while 2 escalations are still open, 1 of them high severity.`,
       );
     });
   });
@@ -192,5 +193,21 @@ describe("computeAlerts", () => {
       expect(a.partnerId).toBe(PID);
       expect(a.message.endsWith(".")).toBe(true);
     }
+  });
+});
+
+describe("alert wording", () => {
+  it("formats dates and only mentions high severity when there is some", () => {
+    const [alert] = computeAlerts({
+      partner: makePartner({ renewalDate: addDays(ASOF, 20) }),
+      metrics: twoWindows({ cardSpendUsd: 100 }, { cardSpendUsd: 100 }),
+      escalations: [makeEscalation({ resolvedAt: null, severity: "med" })],
+      notes: [makeNote({ createdAt: `${ASOF}T09:00:00.000Z` })],
+      asOf: ASOF,
+    });
+    expect(alert?.message).toBe(
+      `The contract renews in 20 days (${formatDay(addDays(ASOF, 20))}) while 1 escalation is still open.`,
+    );
+    expect(formatDay("2027-01-09")).toBe("9 Jan 2027");
   });
 });

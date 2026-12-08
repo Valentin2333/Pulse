@@ -1,6 +1,6 @@
 import { daysBetween } from "@/lib/as-of";
 import type { DailyMetric, Escalation, Note, Partner, Severity } from "@/lib/types";
-import { clean, formatAbsPct, formatPct, formatUsd, pluralize } from "./format";
+import { clean, formatAbsPct, formatDay, formatPct, formatUsd, pluralize } from "./format";
 import type { Alert, AlertRule } from "./types";
 import { lastDays, spendTrend, weightedDeclineRate } from "./windows";
 
@@ -70,12 +70,18 @@ function renewalWithEscalations({ partner, escalations, asOf }: AlertInput): Ale
   const openHigh = open.filter((e) => e.severity === "high").length;
   const when = days === 0 ? "today" : `in ${pluralize(days, "day")}`;
   const verb = open.length === 1 ? "is" : "are";
+  const highClause =
+    openHigh === 0
+      ? ""
+      : open.length === 1
+        ? ", rated high severity"
+        : `, ${openHigh} of them high severity`;
   return alert(
     partner,
     "RENEWAL_WITH_ESCALATIONS",
     "high",
     `Renewal ${when} with ${pluralize(open.length, "open escalation")}`,
-    `The contract renews ${when} (${partner.renewalDate}) while ${pluralize(open.length, "escalation")} ${verb} still open, ${openHigh} of them high severity.`,
+    `The contract renews ${when} (${formatDay(partner.renewalDate)}) while ${pluralize(open.length, "escalation")} ${verb} still open${highClause}.`,
     {
       daysToRenewal: days,
       renewalDate: partner.renewalDate,
@@ -108,7 +114,7 @@ function noRecentContact({ partner, notes, asOf }: AlertInput): Alert | null {
     "NO_RECENT_CONTACT",
     "low",
     `No contact in ${days} days`,
-    `The last logged contact with ${partner.name} was ${days} days ago (${lastContact}), more than the ${CONTACT_DAYS}-day limit.`,
+    `The last logged contact with ${partner.name} was ${days} days ago (${formatDay(lastContact)}), more than the ${CONTACT_DAYS}-day limit.`,
     { lastContact, daysSinceContact: days, threshold: CONTACT_DAYS },
   );
 }

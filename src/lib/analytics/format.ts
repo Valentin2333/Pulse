@@ -39,3 +39,11 @@ export function pluralize(count: number, singular: string, plural = `${singular}
 export function clean(value: number): number {
   return Math.round(value * 1e9) / 1e9;
 }
+
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+/** "2027-01-09" (or a timestamp) → "9 Jan 2027". */
+export function formatDay(isoDate: string): string {
+  const [year, month, day] = isoDate.slice(0, 10).split("-");
+  return `${Number(day)} ${MONTHS[Number(month) - 1] ?? ""} ${year}`;
+}
