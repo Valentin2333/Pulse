@@ -17,7 +17,8 @@
     "test:watch": "vitest",
     "e2e": "playwright test",
     "seed": "tsx scripts/seed.ts",
-    "check": "npm run typecheck && npm run lint && npm test"
+    "check": "npm run typecheck && npm run lint && npm test",
+    "screenshots": "playwright test -c e2e/screenshots.config.ts"
   },
   "dependencies": {
     "@supabase/ssr": "^0.12.7",
