@@ -1,0 +1,168 @@
+import "server-only";
+import { cache } from "react";
+import {
+  type Alert,
+  activeCardTrend,
+  computeAlerts,
+  computeExpansionSuggestions,
+  computeHealthScore,
+  computeRetention,
+  computeRiskLevel,
+  type ExpansionSuggestion,
+  type HealthScore,
+  type PartnerRetention,
+  percentile,
+  type RetentionSummary,
+  type RiskLevel,
+  spendTrend,
+  type TrendSummary,
+} from "@/lib/analytics";
+import { AS_OF, daysBetween } from "@/lib/as-of";
+import { getRepository } from "@/lib/data";
+import type { DailyMetric, Escalation, Note, Partner } from "@/lib/types";
+
+/** Everything the UI needs about one partner, computed as of AS_OF. */
+export interface PartnerSummary {
+  partner: Partner;
+  health: HealthScore;
+  alerts: Alert[];
+  suggestions: ExpansionSuggestion[];
+  retention: PartnerRetention | undefined;
+  risk: RiskLevel;
+  spend: TrendSummary;
+  activeCards: TrendSummary;
+  daysToRenewal: number;
+  openEscalations: number;
+}
+
+export interface PortfolioKpis {
+  totalSpend30d: number;
+  totalSpendPrev30d: number;
+  activeCards: number;
+  activeCardsPrev: number;
+  retention: RetentionSummary;
+  partnersAtRisk: number;
+  activeAlerts: number;
+}
+
+export interface Portfolio {
+  asOf: string;
+  kpis: PortfolioKpis;
+  partners: PartnerSummary[];
+}
+
+export interface PartnerDetail {
+  summary: PartnerSummary;
+  metrics: DailyMetric[];
+  escalations: Escalation[];
+  notes: Note[];
+}
+
+function groupBy<T>(items: T[], key: (item: T) => string): Map<string, T[]> {
+  const map = new Map<string, T[]>();
+  for (const item of items) {
+    const k = key(item);
+    const list = map.get(k);
+    if (list) list.push(item);
+    else map.set(k, [item]);
+  }
+  return map;
+}
+
+/** Computes the whole portfolio. Cached per request. */
+export const getPortfolio = cache(async (): Promise<Portfolio> => {
+  const repo = await getRepository();
+  const [partners, metrics, escalations, notes, revenue] = await Promise.all([
+    repo.listPartners(),
+    repo.listDailyMetrics(),
+    repo.listEscalations(),
+    repo.listNotes(),
+    repo.listRevenueMonthly(),
+  ]);
+
+  const metricsBy = groupBy(metrics, (m) => m.partnerId);
+  const escalationsBy = groupBy(escalations, (e) => e.partnerId);
+  const notesBy = groupBy(notes, (n) => n.partnerId);
+  const retention = computeRetention(partners, revenue, AS_OF);
+  const retentionBy = new Map(retention.perPartner.map((r) => [r.partnerId, r]));
+
+  const live = partners.filter((p) => p.status !== "churned");
+  const portfolioSpendP75 = percentile(
+    live.map((p) => spendTrend(metricsBy.get(p.id) ?? [], AS_OF).last30),
+    0.75,
+  );
+
+  const summaries = partners.map((partner): PartnerSummary => {
+    const pMetrics = metricsBy.get(partner.id) ?? [];
+    const pEscalations = escalationsBy.get(partner.id) ?? [];
+    const pNotes = notesBy.get(partner.id) ?? [];
+    const health = computeHealthScore({
+      partner,
+      metrics: pMetrics,
+      escalations: pEscalations,
+      asOf: AS_OF,
+    });
+    const churned = partner.status === "churned";
+    const alerts = churned
+      ? []
+      : computeAlerts({
+          partner,
+          metrics: pMetrics,
+          escalations: pEscalations,
+          notes: pNotes,
+          asOf: AS_OF,
+        });
+    const suggestions = churned
+      ? []
+      : computeExpansionSuggestions({
+          partner,
+          metrics: pMetrics,
+          health,
+          portfolioSpendP75,
+          asOf: AS_OF,
+        });
+    return {
+      partner,
+      health,
+      alerts,
+      suggestions,
+      retention: retentionBy.get(partner.id),
+      risk: computeRiskLevel(health, alerts),
+      spend: spendTrend(pMetrics, AS_OF),
+      activeCards: activeCardTrend(pMetrics, AS_OF),
+      daysToRenewal: daysBetween(AS_OF, partner.renewalDate),
+      openEscalations: pEscalations.filter((e) => e.resolvedAt === null).length,
+    };
+  });
+
+  const active = summaries.filter((s) => s.partner.status !== "churned");
+  const sum = (values: number[]) => values.reduce((a, b) => a + b, 0);
+
+  return {
+    asOf: AS_OF,
+    partners: summaries,
+    kpis: {
+      totalSpend30d: sum(active.map((s) => s.spend.last30)),
+      totalSpendPrev30d: sum(active.map((s) => s.spend.previous30)),
+      activeCards: Math.round(sum(active.map((s) => s.activeCards.last30))),
+      activeCardsPrev: Math.round(sum(active.map((s) => s.activeCards.previous30))),
+      retention: retention.overall,
+      partnersAtRisk: active.filter((s) => s.health.band === "red" || s.risk === "high").length,
+      activeAlerts: sum(active.map((s) => s.alerts.length)),
+    },
+  };
+});
+
+/** One partner with its raw history. null when the id is unknown. */
+export async function getPartnerDetail(id: string): Promise<PartnerDetail | null> {
+  const portfolio = await getPortfolio();
+  const summary = portfolio.partners.find((s) => s.partner.id === id);
+  if (summary === undefined) return null;
+  const repo = await getRepository();
+  const [metrics, escalations, notes] = await Promise.all([
+    repo.listDailyMetrics(id),
+    repo.listEscalations(id),
+    repo.listNotes(id),
+  ]);
+  return { summary, metrics, escalations, notes };
+}
