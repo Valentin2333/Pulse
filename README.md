@@ -4,6 +4,8 @@
 
 Pulse is the internal tool an Account Manager at a stablecoin card-issuing platform would open every morning: which B2B partners (neobanks, fintechs, wallets, marketplaces) are healthy, which are slipping, what renews soon, and where the next expansion conversation is.
 
+**▶ Live demo: [pulse-partner-health-dashboard.vercel.app](https://pulse-partner-health-dashboard.vercel.app/)**
+
 ![Portfolio overview](docs/screenshots/portfolio-light.png)
 
 | Partner detail | Dark mode | Mobile |
@@ -113,5 +115,6 @@ e2e/                Playwright smoke tests
 
 ## Why I built this
 
-<!-- TODO(author): rewrite this in your own words. -->
-Account management at an infrastructure company is mostly pattern recognition: a partner's spend softens, declines tick up, the last call was seven weeks ago, and the renewal is in forty days. Those signals usually live in five different tools. I built Pulse to show how I'd put them in one place, turn them into a score that's easy to explain to a partner or a manager, and use the same data to spot expansion, not just churn. Every rule is deliberately simple and written down above, because an AM needs to trust and explain the number, not just read it.
+Partners rarely churn overnight. Spend dips, declines creep up, the last call was weeks ago, and the renewal is close. Each signal is easy to miss on its own, but together they're a conversation that should already have happened.
+
+Pulse is my attempt to catch that moment: who needs attention this week, what to bring to a renewal, and where a partner is ready to grow. Every rule is simple and written down. A score only helps if you can explain it, to the partner and to your own team.
