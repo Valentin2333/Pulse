@@ -1,29 +1,33 @@
 import type { Metadata, Viewport } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
+import { cookies } from "next/headers";
 import type { ReactNode } from "react";
-import { AppShell } from "@/components/shell/app-shell";
+import { AppShell, SIDEBAR_COOKIE } from "@/components/shell/app-shell";
+import { getShellData } from "@/components/shell/shell-data";
 import { ThemeScript } from "@/components/shell/theme-script";
-import { getPortfolio } from "@/lib/portfolio";
+import { Toaster } from "@/components/ui/toast";
 import "./globals.css";
 
 const geistSans = Geist({ subsets: ["latin"], variable: "--font-geist-sans" });
 const geistMono = Geist_Mono({ subsets: ["latin"], variable: "--font-geist-mono" });
 
 export const metadata: Metadata = {
-  title: { default: "Pulse – Partner Health Dashboard", template: "%s · Pulse" },
+  title: { default: "Pulse – Account Manager workspace", template: "%s · Pulse" },
   description:
-    "Partner health, renewals and churn alerts for a card-issuing platform. Demo – simulated data.",
+    "My Day, tasks, renewals and partner health for account managers at a card-issuing platform. Demo – simulated data.",
 };
 
 export const viewport: Viewport = {
   themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#ffffff" },
-    { media: "(prefers-color-scheme: dark)", color: "#131315" },
+    { media: "(prefers-color-scheme: light)", color: "#f7f7f8" },
+    { media: "(prefers-color-scheme: dark)", color: "#0b0b0d" },
   ],
+  viewportFit: "cover",
 };
 
 export default async function RootLayout({ children }: { children: ReactNode }) {
-  const portfolio = await getPortfolio();
+  const [data, store] = await Promise.all([getShellData(), cookies()]);
+  const collapsed = store.get(SIDEBAR_COOKIE)?.value === "collapsed";
   return (
     <html
       lang="en"
@@ -34,7 +38,10 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
         <ThemeScript />
       </head>
       <body>
-        <AppShell alertCount={portfolio.kpis.activeAlerts}>{children}</AppShell>
+        <AppShell data={data} defaultCollapsed={collapsed}>
+          {children}
+        </AppShell>
+        <Toaster />
       </body>
     </html>
   );

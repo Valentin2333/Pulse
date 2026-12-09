@@ -1,70 +1,153 @@
-import type { ReactNode } from "react";
-import { AS_OF } from "@/lib/as-of";
-import { formatDate } from "@/lib/format";
-import { DemoBadge } from "./demo-badge";
-import { Logo } from "./logo";
-import { BottomTabBar, SidebarNav, TopNav } from "./nav";
-import { ThemeCycleButton, ThemeToggle } from "./theme-toggle";
+"use client";
 
-export function AppShell({ alertCount, children }: { alertCount: number; children: ReactNode }) {
+import {
+  type ReactNode,
+  useCallback,
+  useEffect,
+  useMemo,
+  useState,
+  useSyncExternalStore,
+} from "react";
+import { TooltipProvider } from "@/components/ui/tooltip";
+import { BottomTabBar } from "./bottom-tab-bar";
+import { CommandPalette } from "./command-palette";
+import { NewTaskDialog } from "./new-task-dialog";
+import { type NewTaskDefaults, ShellContext, type ShellContextValue } from "./shell-context";
+import { Sidebar } from "./sidebar";
+import { TopBar } from "./top-bar";
+import type { ShellData } from "./types";
+
+export const SIDEBAR_COOKIE = "pulse_sidebar";
+
+function isTyping(target: EventTarget | null): boolean {
+  if (!(target instanceof HTMLElement)) return false;
+  return target.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName);
+}
+
+const noop = () => () => {};
+
+/**
+ * App shell v2: collapsible sidebar (desktop) / icon rail (tablet) / top bar + bottom tabs
+ * (phone), command palette, notification bell and the global New task dialog.
+ */
+export function AppShell({
+  data,
+  defaultCollapsed = false,
+  children,
+}: {
+  data: ShellData | null;
+  /** Sidebar state from the cookie, so the first paint is already correct. */
+  defaultCollapsed?: boolean;
+  children: ReactNode;
+}) {
+  const [collapsed, setCollapsed] = useState(defaultCollapsed);
+  const [paletteOpen, setPaletteOpen] = useState(false);
+  const [taskOpen, setTaskOpen] = useState(false);
+  const [taskDefaults, setTaskDefaults] = useState<NewTaskDefaults>({});
+  const modKey = useSyncExternalStore(
+    noop,
+    () => (/Mac|iPhone|iPad/.test(navigator.platform) ? "⌘" : "Ctrl"),
+    () => "Ctrl",
+  );
+
+  const toggleCollapsed = useCallback(() => {
+    setCollapsed((prev) => {
+      const next = !prev;
+      // biome-ignore lint/suspicious/noDocumentCookie: tiny UI preference, read on the server.
+      document.cookie = `${SIDEBAR_COOKIE}=${next ? "collapsed" : "expanded"}; path=/; max-age=31536000; samesite=lax`;
+      return next;
+    });
+  }, []);
+
+  const openNewTask = useCallback((defaults: NewTaskDefaults = {}) => {
+    setPaletteOpen(false);
+    setTaskDefaults(defaults);
+    setTaskOpen(true);
+  }, []);
+
+  const openCommandPalette = useCallback(() => setPaletteOpen(true), []);
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        setPaletteOpen((o) => !o);
+        return;
+      }
+      if (e.metaKey || e.ctrlKey || e.altKey || isTyping(e.target)) return;
+      if (document.querySelector("[role=dialog]")) return;
+      if (e.key === "c") {
+        e.preventDefault();
+        openNewTask();
+      } else if (e.key === "[") {
+        e.preventDefault();
+        toggleCollapsed();
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [openNewTask, toggleCollapsed]);
+
+  const ctx = useMemo<ShellContextValue>(
+    () => ({ data, openCommandPalette, openNewTask }),
+    [data, openCommandPalette, openNewTask],
+  );
+
+  const counts = { myDay: data?.myDayCount ?? 0, alerts: data?.alertCount ?? 0 };
+
   return (
-    <div className="min-h-dvh lg:pl-60">
-      <a
-        href="#main"
-        className="-translate-y-20 fixed top-2 left-2 z-50 rounded-md bg-fg px-3 py-2 font-medium text-bg text-sm shadow-pop transition-transform focus:translate-y-0"
-      >
-        Skip to content
-      </a>
-
-      {/* Desktop sidebar */}
-      <aside className="fixed inset-y-0 left-0 z-30 hidden w-60 flex-col border-line border-r bg-surface lg:flex">
-        <header className="flex flex-col gap-3 px-5 pt-5">
-          <Logo />
-          <DemoBadge className="self-start" />
-        </header>
-        <nav aria-label="Main" className="mt-7 flex-1 px-3">
-          <p className="mb-2 px-3 font-medium text-[11px] text-fg-subtle uppercase tracking-wider">
-            Workspace
-          </p>
-          <SidebarNav alertCount={alertCount} />
-        </nav>
-        <div className="flex flex-col gap-3 border-line border-t p-4">
-          <p className="text-fg-subtle text-xs">
-            Data as of <time dateTime={AS_OF}>{formatDate(AS_OF)}</time>
-          </p>
-          <ThemeToggle />
-        </div>
-      </aside>
-
-      {/* Tablet + phone top bar */}
-      <header className="sticky top-0 z-30 border-line border-b bg-surface/85 backdrop-blur-md backdrop-saturate-150 lg:hidden">
-        <div className="mx-auto flex h-14 max-w-[1280px] items-center gap-3 px-4 md:px-6">
-          <Logo />
-          <nav aria-label="Main" className="ml-3 hidden md:block">
-            <TopNav alertCount={alertCount} />
-          </nav>
-          <div className="ml-auto flex items-center gap-1">
-            <DemoBadge />
-            <ThemeCycleButton />
+    <ShellContext.Provider value={ctx}>
+      <TooltipProvider>
+        <div
+          data-shell=""
+          data-sidebar={collapsed ? "collapsed" : "expanded"}
+          className="min-h-dvh"
+        >
+          <a
+            href="#main"
+            className="-translate-y-24 fixed top-2 left-2 z-[60] rounded-md bg-fg px-3 py-2 font-medium text-canvas text-small shadow-lg transition-transform focus:translate-y-0"
+          >
+            Skip to content
+          </a>
+          <Sidebar
+            collapsed={collapsed}
+            onToggleCollapsed={toggleCollapsed}
+            counts={counts}
+            user={data?.user ?? null}
+            team={data?.team ?? []}
+          />
+          <div className="flex min-h-dvh flex-col transition-[padding] duration-200 ease-standard md:pl-(--shell-sidebar)">
+            <TopBar
+              bell={data?.bell ?? []}
+              onOpenPalette={openCommandPalette}
+              onNewTask={() => openNewTask()}
+              modKey={modKey}
+            />
+            <main
+              id="main"
+              tabIndex={-1}
+              className="mx-auto w-full max-w-[1320px] flex-1 px-4 pt-6 pb-[calc(var(--tabbar-height)+env(safe-area-inset-bottom)+2rem)] outline-none sm:px-6 md:pt-8 md:pb-12 lg:px-10"
+            >
+              {children}
+            </main>
           </div>
+          <BottomTabBar counts={counts} user={data?.user ?? null} team={data?.team ?? []} />
         </div>
-      </header>
-
-      <main
-        id="main"
-        tabIndex={-1}
-        className="mx-auto w-full max-w-[1280px] px-4 pt-6 pb-28 outline-none md:px-6 md:pt-8 md:pb-12 lg:px-10 lg:pt-10"
-      >
-        {children}
-      </main>
-
-      {/* Phone bottom tab bar */}
-      <nav
-        aria-label="Main"
-        className="pb-safe fixed inset-x-0 bottom-0 z-30 border-line border-t bg-surface/90 backdrop-blur-md backdrop-saturate-150 md:hidden"
-      >
-        <BottomTabBar alertCount={alertCount} />
-      </nav>
-    </div>
+        <CommandPalette
+          open={paletteOpen}
+          onOpenChange={setPaletteOpen}
+          partners={data?.partners ?? []}
+          team={data?.team ?? []}
+          user={data?.user ?? null}
+          onNewTask={(partnerId) => openNewTask({ partnerId })}
+        />
+        <NewTaskDialog
+          open={taskOpen}
+          onOpenChange={setTaskOpen}
+          partners={data?.partners ?? []}
+          defaults={taskDefaults}
+        />
+      </TooltipProvider>
+    </ShellContext.Provider>
   );
 }

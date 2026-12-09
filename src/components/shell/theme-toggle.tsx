@@ -2,9 +2,12 @@
 
 import { Monitor, Moon, Sun } from "lucide-react";
 import { useCallback, useEffect, useSyncExternalStore } from "react";
+import { IconButton } from "@/components/ui/button";
+import { cn } from "@/components/ui/cn";
+import { SegmentedControl } from "@/components/ui/radio-group";
 import { THEME_STORAGE_KEY } from "./theme-script";
 
-type Theme = "light" | "dark" | "system";
+export type Theme = "light" | "dark" | "system";
 
 const THEMES: { value: Theme; label: string; Icon: typeof Sun }[] = [
   { value: "light", label: "Light", Icon: Sun },
@@ -35,14 +38,23 @@ function subscribe(listener: () => void) {
   };
 }
 
-function applyTheme(theme: Theme) {
-  const dark =
-    theme === "dark" ||
-    (theme === "system" && window.matchMedia("(prefers-color-scheme: dark)").matches);
-  document.documentElement.classList.toggle("dark", dark);
+function systemDark(): boolean {
+  return window.matchMedia("(prefers-color-scheme: dark)").matches;
 }
 
-function useTheme() {
+function applyTheme(theme: Theme) {
+  const root = document.documentElement;
+  const dark = theme === "dark" || (theme === "system" && systemDark());
+  // Suppress colour transitions for one frame so the switch is instant, not a cross-fade.
+  root.classList.add("theme-switching");
+  root.classList.toggle("dark", dark);
+  window.requestAnimationFrame(() => {
+    window.requestAnimationFrame(() => root.classList.remove("theme-switching"));
+  });
+}
+
+/** Current theme preference (null during SSR) and a setter that persists it. */
+export function useTheme() {
   const theme = useSyncExternalStore<Theme | null>(subscribe, readTheme, () => null);
 
   const setTheme = useCallback((next: Theme) => {
@@ -56,6 +68,11 @@ function useTheme() {
     for (const listener of listeners) listener();
   }, []);
 
+  /** Flip between light and dark based on what is currently shown. */
+  const toggle = useCallback(() => {
+    setTheme(document.documentElement.classList.contains("dark") ? "light" : "dark");
+  }, [setTheme]);
+
   useEffect(() => {
     if (theme !== "system") return;
     const media = window.matchMedia("(prefers-color-scheme: dark)");
@@ -64,41 +81,37 @@ function useTheme() {
     return () => media.removeEventListener("change", onChange);
   }, [theme]);
 
-  return { theme, setTheme };
+  return { theme, setTheme, toggle };
 }
 
 /** Three-way segmented control (light / dark / system). */
-export function ThemeToggle() {
+export function ThemeToggle({
+  iconsOnly = false,
+  className,
+}: {
+  iconsOnly?: boolean;
+  className?: string;
+}) {
   const { theme, setTheme } = useTheme();
   return (
-    <fieldset className="flex items-center gap-0.5 rounded-lg border border-line bg-surface-2 p-0.5">
-      <legend className="sr-only">Colour theme</legend>
-      {THEMES.map(({ value, label, Icon }) => {
-        const active = theme === value;
-        return (
-          <button
-            key={value}
-            type="button"
-            aria-pressed={active}
-            title={`${label} theme`}
-            onClick={() => setTheme(value)}
-            className={`inline-flex h-7 flex-1 items-center justify-center gap-1.5 rounded-md px-2 font-medium text-xs transition-colors ${
-              active
-                ? "bg-surface text-fg shadow-card ring-1 ring-line"
-                : "text-fg-subtle hover:text-fg"
-            }`}
-          >
-            <Icon className="size-3.5" aria-hidden="true" />
-            <span>{label}</span>
-          </button>
-        );
-      })}
-    </fieldset>
+    <SegmentedControl
+      aria-label="Colour theme"
+      size="sm"
+      fullWidth
+      className={className}
+      value={theme ?? "system"}
+      onValueChange={setTheme}
+      options={THEMES.map(({ value, label, Icon }) => ({
+        value,
+        icon: <Icon aria-hidden="true" />,
+        label: iconsOnly ? <span className="sr-only">{label}</span> : label,
+      }))}
+    />
   );
 }
 
-/** Single icon button that cycles light → dark → system. For compact headers. */
-export function ThemeCycleButton() {
+/** Single icon button that cycles light → dark → system. For compact headers and the rail. */
+export function ThemeCycleButton({ className }: { className?: string }) {
   const { theme, setTheme } = useTheme();
   const index = Math.max(
     0,
@@ -109,14 +122,12 @@ export function ThemeCycleButton() {
   if (current === undefined || next === undefined) return null;
   const Icon = current.Icon;
   return (
-    <button
-      type="button"
+    <IconButton
       onClick={() => setTheme(next.value)}
       aria-label={`Theme: ${current.label}. Switch to ${next.label.toLowerCase()}`}
       title={`Theme: ${current.label}`}
-      className="inline-flex size-9 items-center justify-center rounded-lg text-fg-muted transition-colors hover:bg-surface-2 hover:text-fg"
-    >
-      <Icon className="size-[18px]" aria-hidden="true" />
-    </button>
+      icon={<Icon aria-hidden="true" />}
+      className={cn(className)}
+    />
   );
 }

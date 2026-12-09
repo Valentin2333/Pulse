@@ -111,3 +111,54 @@ export function formatDayCount(days: number): string {
 export function capitalize(text: string): string {
   return text.length === 0 ? text : `${text[0]?.toUpperCase() ?? ""}${text.slice(1)}`;
 }
+
+/** "Maya Lindqvist" → "ML"; single names → first two letters. */
+export function initials(name: string): string {
+  const words = name.trim().split(/\s+/).filter(Boolean);
+  if (words.length === 0) return "?";
+  if (words.length === 1) return (words[0] ?? "").slice(0, 2).toUpperCase();
+  return `${words[0]?.[0] ?? ""}${words[words.length - 1]?.[0] ?? ""}`.toUpperCase();
+}
+
+/** "09:05" (24h) for a timestamp, in the viewer's time zone unless `timeZone` is given. */
+export function formatTime(iso: string, timeZone?: string): string {
+  return new Intl.DateTimeFormat("en-GB", {
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false,
+    timeZone,
+  }).format(new Date(iso));
+}
+
+/** "30 Nov 2026, 09:05" */
+export function formatDateTime(iso: string, timeZone?: string): string {
+  return `${formatDate(iso)}, ${formatTime(iso, timeZone)}`;
+}
+
+/** Whole calendar days from `from` to `to` (dates or timestamps; positive when `to` is later). */
+function dayDiff(from: string, to: string): number {
+  const a = Date.parse(`${from.slice(0, 10)}T00:00:00Z`);
+  const b = Date.parse(`${to.slice(0, 10)}T00:00:00Z`);
+  return Math.round((b - a) / 86_400_000);
+}
+
+/**
+ * Relative to a reference date (the demo's AS_OF by default):
+ * "today", "tomorrow", "yesterday", "in 5 days", "3 days ago"; beyond ±30 days → "9 Jan".
+ */
+export function formatRelativeDate(iso: string, reference: string, maxDays = 30): string {
+  const days = dayDiff(reference, iso);
+  if (Math.abs(days) > maxDays) {
+    return iso.slice(0, 4) === reference.slice(0, 4) ? formatDateShort(iso) : formatDate(iso);
+  }
+  return formatRelativeDays(days);
+}
+
+/** "Overdue by 3 days" / "Due today" / "Due tomorrow" / "Due in 4 days". */
+export function formatDue(dueDate: string, reference: string): string {
+  const days = dayDiff(reference, dueDate);
+  if (days < 0) return `Overdue by ${formatDayCount(-days)}`;
+  if (days === 0) return "Due today";
+  if (days === 1) return "Due tomorrow";
+  return `Due in ${formatDayCount(days)}`;
+}
