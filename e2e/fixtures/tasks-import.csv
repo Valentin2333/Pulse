@@ -1,0 +1,6 @@
+partner,title,due_date,priority,owner_email,description
+Verdeo Wallet,QA import: send onboarding pack,2026-12-07,high,maya.lindqvist@pulse.example,From the e2e fixture
+,QA import: prepare internal forecast,2026-12-10,low,,
+Nobody Incorporated,QA import: unknown partner,2026-12-08,med,,
+Verdeo Wallet,QA import: bad date,31/12/2026,med,,
+Verdeo Wallet,QA import: bad priority,2026-12-09,urgent,,

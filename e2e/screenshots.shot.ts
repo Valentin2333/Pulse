@@ -1,82 +1,98 @@
 import path from "node:path";
 import { expect, type Page, test } from "@playwright/test";
+import { PARTNERS } from "./fixtures";
 
 /*
  * Captures the README screenshots into docs/screenshots/.
- * Run with: npx playwright test -c e2e/screenshots.config.ts
+ * Run with: npm run screenshots  (on a fresh server, so the seeded data is pristine).
  *
- * Desktop shots are viewport-sized (not fullPage) because the fixed desktop sidebar only
- * renders in the first viewport of a full-page capture; the partner page uses a tall viewport.
+ * Desktop shots are viewport captures, not fullPage: the sticky sidebar and top bar only render
+ * in the first viewport of a full-page capture. Long pages use a taller viewport instead.
  */
 
 const OUT = path.resolve(import.meta.dirname, "..", "docs", "screenshots");
+const CSV = path.join(import.meta.dirname, "fixtures", "tasks-import.csv");
+const H = `/partners/${PARTNERS.harbourline.id}`;
 
 type Theme = "light" | "dark";
 
 interface Shot {
   file: string;
-  /** A path, or a partner name to resolve to `/partners/<id>`. */
-  target: { path: string } | { partner: string };
+  path: string;
   theme: Theme;
-  viewport: { width: number; height: number };
+  /** Viewport height; width is 1440 on desktop and 390 on phones. */
+  height?: number;
   mobile?: boolean;
+  /** Extra steps after the page has loaded (open a dialog, advance a wizard…). */
+  prepare?: (page: Page) => Promise<void>;
 }
 
-const DESKTOP = { width: 1440, height: 900 };
-const DESKTOP_TALL = { width: 1440, height: 1600 };
-const PHONE = { width: 390, height: 844 };
-
 const SHOTS: Shot[] = [
-  { file: "portfolio-light.png", target: { path: "/" }, theme: "light", viewport: DESKTOP },
-  { file: "portfolio-dark.png", target: { path: "/" }, theme: "dark", viewport: DESKTOP },
+  { file: "my-day-light.png", path: "/", theme: "light", height: 1100 },
+  { file: "my-day-dark.png", path: "/", theme: "dark", height: 1100 },
+  { file: "partners-light.png", path: "/partners", theme: "light", height: 1100 },
+  { file: "account-overview-light.png", path: H, theme: "light", height: 1700 },
+  { file: "account-renewal-dark.png", path: `${H}?tab=renewal`, theme: "dark", height: 1400 },
   {
-    file: "partner-light.png",
-    target: { partner: "Harbourline Money" },
+    file: "email-composer-light.png",
+    path: `${H}?action=email`,
     theme: "light",
-    viewport: DESKTOP_TALL,
+    prepare: async (page) => {
+      await expect(page.getByTestId("email-composer")).toBeVisible();
+    },
   },
+  { file: "renewals-board-light.png", path: "/renewals", theme: "light", height: 1100 },
+  { file: "tasks-light.png", path: "/tasks", theme: "light" },
   {
-    file: "partner-dark.png",
-    target: { partner: "Harbourline Money" },
-    theme: "dark",
-    viewport: DESKTOP_TALL,
-  },
-  { file: "renewals-light.png", target: { path: "/renewals" }, theme: "light", viewport: DESKTOP },
-  { file: "alerts-dark.png", target: { path: "/alerts" }, theme: "dark", viewport: DESKTOP },
-  {
-    file: "mobile-portfolio.png",
-    target: { path: "/" },
+    file: "data-import-light.png",
+    path: "/data",
     theme: "light",
-    viewport: PHONE,
+    height: 1100,
+    prepare: async (page) => {
+      // Validation is a dry run: nothing is written, so the server stays pristine.
+      const wizard = page.getByTestId("import-wizard");
+      await wizard
+        .locator("label")
+        .filter({ has: page.getByRole("radio", { name: /^Tasks/ }) })
+        .click();
+      await wizard.getByRole("button", { name: "Continue" }).click();
+      await wizard.locator('input[type="file"]').setInputFiles(CSV);
+      await wizard.getByRole("button", { name: "Validate file" }).click();
+      await expect(wizard.getByTestId("import-step-review")).toBeVisible();
+      await page.evaluate(() => window.scrollTo(0, 0));
+    },
+  },
+  { file: "templates-dark.png", path: "/templates", theme: "dark", height: 1100 },
+  { file: "team-light.png", path: "/team", theme: "light", height: 1100 },
+  { file: "design-system-light.png", path: "/design-system", theme: "light" },
+  { file: "mobile-my-day.png", path: "/", theme: "light", mobile: true },
+  { file: "mobile-account.png", path: H, theme: "light", mobile: true },
+  {
+    file: "mobile-renewals.png",
+    path: "/renewals",
+    theme: "light",
     mobile: true,
-  },
-  {
-    file: "mobile-partner.png",
-    target: { partner: "Harbourline Money" },
-    theme: "light",
-    viewport: PHONE,
-    mobile: true,
+    prepare: async (page) => {
+      // On phones the forecast card fills the first screen; show the board instead.
+      await page.getByRole("navigation", { name: "Pipeline views" }).evaluate((el) => {
+        el.scrollIntoView({ block: "start" });
+        window.scrollBy(0, -72);
+      });
+      // Swipe the board to the first busy column (the board opens on "Not started").
+      await page.getByTestId("renewal-board").evaluate((board) => {
+        const column = board.querySelector<HTMLElement>('[data-stage="proposal"]');
+        if (column) board.scrollLeft = column.offsetLeft - 16;
+      });
+    },
   },
 ];
 
-async function resolvePath(page: Page, target: Shot["target"]): Promise<string> {
-  if ("path" in target) return target.path;
-  await page.goto(`/?churned=1&q=${encodeURIComponent(target.partner)}`);
-  const id = await page
-    .locator('[data-testid="partner-row"], [data-testid="partner-card"]')
-    .filter({ visible: true })
-    .filter({ hasText: target.partner })
-    .first()
-    .getAttribute("data-partner-id");
-  if (id === null) throw new Error(`Partner not found: ${target.partner}`);
-  return `/partners/${id}`;
-}
-
 async function settle(page: Page): Promise<void> {
   await page.waitForLoadState("networkidle");
-  const charts = page.locator('[data-testid^="chart-"]');
-  for (const chart of await charts.all()) {
-    await expect(chart.locator("svg.recharts-surface")).toBeVisible();
+  for (const chart of await page.locator('[data-testid^="chart-"]').all()) {
+    if (await chart.isVisible()) {
+      await expect(chart.locator("svg.recharts-surface").first()).toBeVisible();
+    }
   }
   await page.evaluate(() => document.fonts.ready);
 }
@@ -84,7 +100,9 @@ async function settle(page: Page): Promise<void> {
 for (const shot of SHOTS) {
   test.describe(shot.file, () => {
     test.use({
-      viewport: shot.viewport,
+      viewport: shot.mobile
+        ? { width: 390, height: shot.height ?? 844 }
+        : { width: 1440, height: shot.height ?? 900 },
       colorScheme: shot.theme,
       deviceScaleFactor: shot.mobile ? 2 : 1,
       isMobile: shot.mobile ?? false,
@@ -100,15 +118,17 @@ for (const shot of SHOTS) {
         }
       }, shot.theme);
 
-      const target = await resolvePath(page, shot.target);
-      await page.goto(target);
-      await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+      await page.goto(shot.path);
+      await expect(page.getByRole("heading", { level: 1 }).first()).toBeVisible();
       await expect(page.locator("html")).toHaveClass(
         shot.theme === "dark" ? /\bdark\b/ : /^(?!.*\bdark\b)/,
       );
       await settle(page);
-      // Keep the caret / focus rings out of the picture.
+      if (shot.prepare) await shot.prepare(page);
+      await settle(page);
+      // Keep the caret / focus rings and toasts out of the picture.
       await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+      await expect(page.locator("[data-sonner-toast]")).toHaveCount(0, { timeout: 10_000 });
 
       await page.screenshot({
         path: path.join(OUT, shot.file),
