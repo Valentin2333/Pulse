@@ -1,168 +1,91 @@
-# Pulse – Partner Health Dashboard · PLAN
+# Pulse – PLAN (v2: the Account Manager's operating system)
 
-> Portfolio demo. All data is simulated. No real company names, logos or branding.
-> A "Demo – simulated data" badge is visible in the app header on every page.
+> Portfolio demo. All data is simulated. No real company names, logos or branding, including in the connector catalogue (generic categories only).
 
-Status: **Built 2026-12-08** – runs in fixture mode; Supabase + Vercel steps are with the user
+Status: **v2 in progress – started 2026-12-09.** v1 (dashboard: portfolio, partner page, renewals, alerts) is shipped and live.
 
----
+## 1. The problem v2 solves
 
-## 1. Stack
+Senior AMs at a global card-issuing platform don't lack data. They lack a **system**. Their day is spread across a CRM, a BI tool, a support desk, a calendar, an inbox and a spreadsheet of renewals. The recurring pain points:
 
-| Concern | Choice |
+| Pain | What Pulse v2 does |
 |---|---|
-| Framework | Next.js 16 (app router, Server Components), React 19 |
-| Language | TypeScript `strict` + `noUncheckedIndexedAccess`, no `any` (enforced by Biome `noExplicitAny`) |
-| Styling | Tailwind CSS 4, `class`-based dark mode, CSS variables for theme tokens |
-| Charts | Recharts |
-| Data | Supabase (Postgres + Auth) via `@supabase/supabase-js` / `@supabase/ssr`, raw queries, no ORM |
-| Validation | zod on every boundary: env, DB rows, route params, search params, form/server-action input |
-| Tests | vitest (unit), Playwright (e2e smoke) |
-| Lint/format | Biome (instead of ESLint/Prettier) |
-| Runtime/tooling | Node 24, npm, `tsx` for scripts |
-| Deploy | Vercel |
+| "What should I do first today?" | **My Day**: one ranked queue of overdue tasks, due reminders, new alerts on my accounts, renewal milestones and upcoming QBRs, each with a reason |
+| Renewals slip because prep starts too late | **Renewal playbook**: T-120 / 90 / 60 / 30 / 14 milestones auto-create tasks; pipeline board by stage; forecast (commit / best case / at risk) |
+| Follow-ups live in people's heads | **Tasks & reminders** on any account, with snooze, priorities and a calendar (.ics) export |
+| Writing the same emails again and again | **Email composer** with templates (renewal kickoff, QBR invite, risk check-in, escalation update, expansion intro) filled from live account data; open in mail client and log to the timeline |
+| Single-threaded relationships | **Stakeholder map** per account with roles, sentiment and coverage gaps (no exec sponsor, champion not reached in 60 days) |
+| QBR prep takes half a day | **Account brief**: a printable one-pager generated from the account's data |
+| Data is stale or stuck in other tools | **Data hub**: CSV import wizard with row-level validation, an authenticated ingestion API, a connector catalogue with sync status, import history |
+| Managers can't see load or risk across the team | **Team view**: book of business, at-risk ARR, overdue work and renewals per AM |
+| Context switching | **Command palette** (⌘K / Ctrl+K), persona switcher, notification bell |
 
-## 2. Key design decisions
+## 2. Decisions
 
-1. **Two data sources behind one repository interface.**
-   `DATA_SOURCE=supabase` reads from Postgres; `DATA_SOURCE=fixture` (default when Supabase env vars are missing) reads the same deterministic seed generated in memory. This means the app, Playwright tests and Vercel preview all work with zero setup, and Supabase is used when it is configured.
-2. **Fixed "as-of" date.** All simulated data and all analytics are anchored to `AS_OF = 2026-11-30`, not `new Date()`. Alerts, health scores and screenshots stay identical on every run.
-3. **Analytics are pure functions.** Input: typed data. Output: typed results with an explanation. No I/O, no dates read from the clock. Every function has unit tests.
-4. **Auth.** Read pages are public (it's a demo). "Add note" needs a session: Supabase anonymous sign-in via a "Continue as demo AM" button. In fixture mode, notes are kept in memory for the server process and the button is not needed.
-5. **Money stored as integer cents** in Postgres (`bigint`), converted to dollars at the edge. Rates are stored as `numeric(6,4)` fractions (0.0450 = 4.5%).
+1. **Demo clock.** "Today" is `AS_OF = 2026-11-30` everywhere. User-created records are stamped with `nowIso()` = AS_OF's date plus the current time of day, so they appear "today" and stay consistent with the simulated data (fixes the v1 note-after-as-of quirk).
+2. **Personas instead of passwords.** A `pulse_persona` cookie selects the current team member (5 AMs + 1 team lead). Default: Maya Lindqvist (AM). Supabase mode still requires a session (anonymous sign-in) for writes.
+3. **Scale.** 60 partners across 5 regions, 5 AMs, 3 tiers (strategic / core / scale). The 12 v1 story partners are kept unchanged so their stories and tests still hold.
+4. **Persistence.** Fixture mode (default) keeps writes in memory per server instance and says so in the UI. Supabase mode persists everything (migration `0002`).
+5. **Connectors are honest.** Working today: CSV import, ingestion REST API (`INGEST_API_KEY`), calendar feed (.ics), mail-client hand-off (mailto). CRM / warehouse / support / billing connectors are simulated (sync status, record counts) and labelled as such.
+6. **Unified design system.** One token set (colour, type, radius, spacing, elevation, motion) in `globals.css`; accessible primitives in `src/components/ui` built on Radix; a living style guide at `/design-system`. Pages compose primitives only, no one-off styling.
+7. **Business logic stays pure.** Playbook, prioritisation, forecast, templates, CSV validation, ICS, briefs, stakeholder gaps and workload are pure TypeScript with unit tests (`src/lib/domain`). Server actions are thin: zod → repository → revalidate.
 
-## 3. Data model (Supabase migration `0001_init.sql`)
+## 3. Information architecture
 
-Fields from the brief, plus three small additions (marked ➕) that the expansion rules need:
-
-- **partners**: `id uuid pk`, `name`, `type` enum(neobank, fintech, wallet, marketplace), `region` enum(EU, UK, US, LATAM, APAC), ➕`markets region[]` (regions they actually issue in), `plan` enum(starter, growth, enterprise), `contract_start date`, `renewal_date date`, `annual_contract_value_cents bigint`, `account_manager text`, `status` enum(onboarding, live, paused, churned), ➕`physical_cards_enabled boolean`
-- **daily_metrics**: pk(`partner_id`, `date`), `card_spend_usd_cents`, `active_cards int`, `transactions int`, `decline_rate numeric`, `stablecoin_funding_usd_cents`, `funding_asset` enum(USDC, EURC, USDT), ➕`physical_card_spend_share numeric` (0–1)
-- **escalations**: `id`, `partner_id`, `opened_at timestamptz`, `resolved_at timestamptz null`, `severity` enum(low, med, high), `team` enum(Engineering, Compliance, Finance, Product), `summary`
-- **notes**: `id`, `partner_id`, `created_at`, `type` enum(call, QBR, email, escalation), `body` (1–2000 chars), `author_id uuid null`
-- **revenue_monthly**: pk(`partner_id`, `month date` = first of month), `revenue_usd_cents`
-
-Indexes on `(partner_id, date)`, `escalations(partner_id) where resolved_at is null`, `notes(partner_id, created_at desc)`.
-RLS: `select` allowed for `anon` and `authenticated`; `insert` on `notes` only for `authenticated` with `author_id = auth.uid()`. No other writes from the client.
-
-## 4. Metric definitions (what the analytics agent implements)
-
-All windows end on `AS_OF`. "Last 30d" = AS_OF−29…AS_OF; "previous 30d" = AS_OF−59…AS_OF−30.
-
-### Health score (0–100), with breakdown
-| Component | Max pts | Full points | Zero points | Between |
-|---|---|---|---|---|
-| 30-day spend trend (last 30d vs previous 30d) | 30 | ≥ +10% | ≤ −30% | linear |
-| Active-card trend (avg last 30d vs previous 30d) | 20 | ≥ +5% | ≤ −20% | linear |
-| Decline rate (txn-weighted, last 30d) | 20 | ≤ 2% | ≥ 8% | linear |
-| Open high-severity escalations | 15 | 0 open | ≥ 2 open | 1 open = 7 |
-| Days to renewal | 15 | ≥ 120 days | ≤ 30 days | linear |
-
-Band: **green ≥ 70**, **amber 40–69**, **red < 40**. The function returns each component's raw input, points earned, max points and a one-line reason, so the UI can show "why".
-
-### NRR / GRR (trailing 12 months)
-- Start cohort = partners with revenue > 0 in the month 12 months before the latest full month (M−12).
-- Per partner, compare revenue in M vs M−12: increase → **expansion**; decrease to > 0 → **contraction**; 0 or status churned → **churn** (full start revenue).
-- **NRR** = (start + expansion − contraction − churn) / start.
-- **GRR** = (start − contraction − churn) / start (never above 100%).
-- Computed per partner and for the whole portfolio. New partners (not in cohort) are excluded and listed separately.
-
-### Churn alerts (each alert has id, partner, rule, severity, message, evidence)
-1. `SPEND_DROP` – spend last 30d down ≥ 30% vs previous 30d (high).
-2. `DECLINE_RATE` – decline rate last 30d > 5% (high if > 8%, else med).
-3. `RENEWAL_WITH_ESCALATIONS` – renewal ≤ 60 days away and ≥ 1 open escalation (high).
-4. `NO_RECENT_CONTACT` – no notes in the last 45 days (low).
-
-### Expansion suggestions (rule-based, each with rationale + evidence)
-1. `NEW_REGION` – spend trend ≥ +15% and `markets.length === 1` → suggest a neighbouring region.
-2. `PHYSICAL_CARDS` – top-quartile spend and `physical_cards_enabled = false` → suggest physical cards.
-3. `PLAN_UPGRADE` – on starter/growth plan and spend run-rate exceeds plan threshold → suggest upgrade.
-4. `FUNDING_DIVERSIFICATION` – > 95% of funding in one asset and active in EU/UK → suggest EURC rail.
-Suggestions are suppressed for partners in red health.
-
-## 5. Seed data (deterministic, seed `20261130`)
-
-12 fictional partners (invented names, e.g. "Northwind Pay", "Lumen Wallet"), mixed type/region/plan. 365 days of `daily_metrics` ending AS_OF, 12+ months of `revenue_monthly`, 0–6 escalations and 4–20 notes each, renewals spread over the next ~180 days. Built-in stories:
-- **Churning partner**: spend down ~45% over the last 60 days, open high-sev escalation, renewal in ~40 days, last note 50 days ago.
-- **Fast grower**: ~+8%/month spend, single market, no physical cards → triggers NEW_REGION + PHYSICAL_CARDS.
-- **Decline spike**: decline rate jumps from ~1.5% to ~7–9% in the last 3 weeks (Compliance escalation opened).
-- The rest: steady/seasonal with noise, weekly cycles, one paused partner.
-
-Output: `npm run seed` → writes to Supabase (if configured). The same generator function powers fixture mode, so both sources are always identical.
-
-## 6. Pages
-
-| Route | Contents |
+| Route | Purpose |
 |---|---|
-| `/` Portfolio overview | KPI tiles (total 30d spend, active cards, overall NRR, partners at risk), partner table: name, type, region, health badge, ACV, renewal date; sort by any column, filter by band/type/region/search. Filters live in URL search params (zod-parsed). |
-| `/partners/[id]` | Health score + breakdown, charts: spend, active cards, decline rate (with 5% threshold line), funding by asset (stacked); active alerts; escalation timeline; notes log + "Add note" (server action, zod); expansion suggestions. |
-| `/renewals` | Buckets: ≤30 / 31–60 / 61–90 / 91–120 days, each card shows ACV, health band and risk level. |
-| `/alerts` | All active alerts across partners, filter by rule/severity, links to partner page. |
+| `/` **My Day** | Ranked work queue, today's agenda, quick-add task, my book at a glance |
+| `/partners` | Portfolio (my book / all), KPIs, filterable table |
+| `/partners/[id]` | Account 360 with tabs: Overview · Activity · Stakeholders · Renewal · Tasks; actions: log activity, compose email, add task/reminder, account brief |
+| `/partners/[id]/brief` | Printable account / QBR brief |
+| `/tasks` | All tasks: mine / team, overdue / today / upcoming / done; snooze, complete, .ics export |
+| `/renewals` | Pipeline board by stage, timeline buckets, forecast, playbook progress |
+| `/alerts` | Alerts inbox with "create task" and acknowledge |
+| `/team` | Team-lead view: workload, book, at-risk ARR per AM |
+| `/data` | Data hub: CSV import wizard, connectors, ingestion API docs, import history |
+| `/templates` | Email template library with live preview |
+| `/design-system` | Living style guide |
+| `/api/v1/ingest/daily-metrics` | POST, bearer `INGEST_API_KEY`, zod-validated upsert |
+| `/api/v1/partners` | GET, bearer key, partner list with health |
+| `/api/calendar/[memberId].ics` | Calendar feed of a member's open tasks and renewal milestones |
+| `/api/cron/renewal-playbook` | Vercel Cron: creates due playbook tasks (`CRON_SECRET`) |
 
-Shared: app shell with nav, demo badge, light/dark toggle (respects system preference), responsive down to 360px, keyboard-navigable, WCAG AA contrast, charts have text summaries / `aria-label`s, health badge shows text not just colour.
+## 4. Data model additions (`supabase/migrations/0002_am_workflow.sql`)
 
-## 7. Folder structure
+- `team_members` (id, name, email, role am|lead, region, title)
+- `partners` + `owner_id → team_members`, `tier` (strategic|core|scale); `account_manager` text dropped
+- `contacts` (partner, name, title, email, role champion|decision_maker|exec_sponsor|technical|finance|operations, sentiment positive|neutral|negative, is_primary, last_contacted_at)
+- `renewals` (partner, renewal_date, current_acv, proposed_acv, stage not_started|discovery|proposal|negotiation|verbal|closed_won|closed_lost, forecast commit|best_case|at_risk|omitted, next_step, updated_at)
+- `tasks` (partner?, owner, title, description, due_date, remind_at, priority low|med|high, status open|done, source manual|playbook|alert|import, playbook_key, snoozed_until, created_at, completed_at)
+- `notes` → activity log: + `meeting`, `internal` types, `subject`, `contact_id`
+- `import_jobs` (kind, filename, row counts, status, errors json, created_by, created_at)
+- `connectors` (kind, name, status, last_sync_at, records_synced, simulated)
 
-```
-src/
-  app/                    # routes, layouts, server actions          (Frontend)
-  components/             # UI + charts                              (Frontend)
-  lib/
-    types.ts              # domain types (inferred from zod)         (Architect)
-    schemas.ts            # zod schemas                              (Architect)
-    env.ts                # zod-validated env                        (Architect)
-    as-of.ts              # AS_OF constant + date helpers            (Architect)
-    data/                 # repository interface, supabase + fixture impl  (Architect: interface; Data: fixture)
-    analytics/            # health, nrr, alerts, expansion + *.test.ts      (Analytics)
-  seed/                   # deterministic generator + PRNG + tests   (Data)
-scripts/seed.ts           # writes generator output to Supabase      (Data)
-supabase/migrations/      # SQL                                      (Architect)
-e2e/                      # Playwright smoke tests                   (QA)
-docs/screenshots/         # captured by Playwright for README        (QA)
-```
+## 5. Team and ownership
 
-## 8. Agent team & order
+| Phase | Agent | Owns |
+|---|---|---|
+| 0 | Lead | PLAN, `src/lib/{schemas,types,clock,session,as-of}.ts`, `src/lib/data/repository.ts`, `src/lib/actions/**`, migration 0002, domain stubs |
+| 1 | Backend & data | `src/seed/**`, `src/lib/data/{fixture,supabase}.ts`, `scripts/**`, `src/app/api/**` |
+| 1 | Domain logic | `src/lib/domain/**`, `src/lib/analytics/**` |
+| 1 | Design system | `src/app/globals.css`, `src/components/ui/**`, `src/components/shell/**`, `src/app/design-system/**`, `src/app/layout.tsx` |
+| 2 | My Day & tasks | `src/app/(today)/**`, `src/app/tasks/**`, `src/components/today/**`, `src/components/tasks/**` |
+| 2 | Account 360 | `src/app/partners/[id]/**`, `src/components/partner/**` |
+| 2 | Portfolio & pipeline | `src/app/partners/page.tsx` + siblings, `src/app/renewals/**`, `src/app/alerts/**`, `src/app/team/**`, `src/components/{portfolio,renewals,alerts,team}/**` |
+| 2 | Data hub & templates | `src/app/data/**`, `src/app/templates/**`, `src/components/{data,templates}/**` |
+| 3 | QA | `e2e/**`, `docs/screenshots/**` |
+| 3 | Lead | README, review, merge |
 
-| # | Agent | Owns | Runs |
-|---|---|---|---|
-| 1 | Architect | setup, config, `lib/types|schemas|env|as-of`, `lib/data` interface, migrations, PLAN.md | first, alone |
-| 2 | Data | `src/seed/**`, `scripts/seed.ts`, fixture repository | parallel after 1 |
-| 3 | Analytics | `src/lib/analytics/**` | parallel after 1 |
-| 4 | Frontend | `src/app/**`, `src/components/**` | parallel after 1 (codes against types; wires real data once 2+3 land) |
-| 5 | QA | `e2e/**`, CI script, bug reports | after 2–4; bugs go back to the owning agent |
+## 6. Quality gates
 
-I (lead) review every agent's diff before committing it, and update the progress table below.
-Each agent works in its own files only; cross-boundary changes come back to me.
-
-## 9. Quality gates (all must pass before "done")
-
-`npm run typecheck` · `npm run lint` (Biome) · `npm test` (vitest, analytics + seed determinism) · `npm run e2e` (Playwright smoke: each of the 4 pages loads, key elements visible, add-note works in fixture mode) · `npm run build`.
-
-## 10. Commits
-
-Local git repo, small commits in this order (roughly): scaffold → schema/types → seed → each analytics function → app shell → each page → e2e → README. Nothing is pushed or deployed unless you ask.
-
-## 11. README
-
-Screenshots (light + dark), run locally (fixture mode and Supabase mode), metric definitions (from §4), "Why I built this".
-
----
+`npm run check` (tsc strict + Biome + vitest) · `npm run e2e` (desktop + mobile, axe accessibility scan per page) · `npm run build` · visual review at 1440 / 834 / 390 px in light and dark.
 
 ## Progress
 
-| Step | Owner | Status |
-|---|---|---|
-| PLAN.md | Lead | ✅ confirmed |
-| Scaffold, schema, types | Architect | ✅ committed |
-| Seed generator | Data | ✅ committed (14 tests; NRR 113.0%, GRR 90.5%) |
-| Analytics + tests | Analytics | ✅ committed (96 tests) |
-| Pages + components | Frontend | ✅ committed (verified at 1440/834/390 px, light + dark) |
-| E2E, QA pass | QA | ✅ 70 e2e tests pass (desktop + mobile); 4 QA bugs fixed |
-| README + screenshots | Lead/QA | ✅ ("Why I built this" needs the author's own words) |
-| Supabase project + Vercel deploy | User | ⏳ waiting on user |
-
-### Review notes
-- Churned partners show a neutral "Churned" chip instead of a health score and are excluded from renewals (lead review of data agent report).
-- Alert messages use formatted dates ("9 Jan 2027").
-- `devIndicators` and Next 16 `agentRules` disabled in next.config.ts.
-- QA: partner 404s now return HTTP 404; "Partners at risk" KPI renamed "Needs attention" (red health or high risk).
-- Fixture notes keep the real timestamp on purpose: adding a note clears a "no recent contact" alert, which is the expected AM workflow.
+| Step | Status |
+|---|---|
+| v1 dashboard | ✅ shipped |
+| Phase 0 foundations | 🔄 |
+| Phase 1 data/backend, domain logic, design system | ⏳ |
+| Phase 2 features | ⏳ |
+| Phase 3 QA, README | ⏳ |

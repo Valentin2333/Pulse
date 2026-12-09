@@ -39,3 +39,11 @@ export function dateRange(from: string, to: string): string[] {
   for (let d = from; d <= to; d = addDays(d, 1)) out.push(d);
   return out;
 }
+
+/**
+ * "Now" in the demo: AS_OF's date with the current time of day, so records created in the app
+ * land on the same day as the simulated data instead of after it.
+ */
+export function nowIso(clock: Date = new Date()): string {
+  return `${AS_OF}T${clock.toISOString().slice(11)}`;
+}
