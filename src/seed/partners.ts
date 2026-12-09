@@ -8,7 +8,9 @@ import type {
   Region,
   Severity,
   Team,
+  Tier,
 } from "@/lib/types";
+import type { OwnerKey } from "./team";
 
 /** Multiplier on a partner's base daily level for a given ISO date. */
 export type Curve = (date: string) => number;
@@ -30,8 +32,15 @@ export interface NoteSpec {
   body: string;
 }
 
+/**
+ * Behaviour archetype of a generated partner (story partners have hand-written curves and
+ * no profile). Drives curves, notes, renewal stage and seeded tasks.
+ */
+export type Profile = "steady" | "growing" | "new" | "soft" | "risk" | "drop" | "cold" | "churned";
+
 export interface PartnerSpec {
   key: string;
+  profile?: Profile;
   name: string;
   type: PartnerType;
   region: Region;
@@ -40,7 +49,9 @@ export interface PartnerSpec {
   contractStart: string;
   renewalDate: string;
   annualContractValue: number;
-  accountManager: string;
+  /** Owning account manager. */
+  owner: OwnerKey;
+  tier: Tier;
   status: PartnerStatus;
   physicalCardsEnabled: boolean;
   /** Base daily card spend in USD (before curve, weekday seasonality and noise). */
@@ -73,12 +84,6 @@ export interface PartnerSpec {
   escalations: EscalationSpec[];
   storyNotes: NoteSpec[];
 }
-
-const AM = {
-  maya: "Maya Lindqvist",
-  daniel: "Daniel Okafor",
-  priya: "Priya Raman",
-} as const;
 
 const offset = (date: string): number => daysBetween(AS_OF, date);
 
@@ -133,7 +138,8 @@ export const partnerSpecs: PartnerSpec[] = [
     contractStart: "2024-01-10",
     renewalDate: "2027-01-09",
     annualContractValue: 96_000,
-    accountManager: AM.maya,
+    owner: "maya",
+    tier: "core",
     status: "live",
     physicalCardsEnabled: true,
     spendLevel: 115_000,
@@ -221,7 +227,8 @@ export const partnerSpecs: PartnerSpec[] = [
     contractStart: "2025-06-16",
     renewalDate: "2027-06-15",
     annualContractValue: 120_000,
-    accountManager: AM.daniel,
+    owner: "maya",
+    tier: "core",
     status: "live",
     physicalCardsEnabled: false,
     spendLevel: 450_000,
@@ -280,7 +287,8 @@ export const partnerSpecs: PartnerSpec[] = [
     contractStart: "2023-04-11",
     renewalDate: "2027-04-10",
     annualContractValue: 360_000,
-    accountManager: AM.priya,
+    owner: "priya",
+    tier: "strategic",
     status: "live",
     physicalCardsEnabled: true,
     spendLevel: 680_000,
@@ -365,7 +373,8 @@ export const partnerSpecs: PartnerSpec[] = [
     contractStart: "2025-02-21",
     renewalDate: "2027-02-20",
     annualContractValue: 36_000,
-    accountManager: AM.daniel,
+    owner: "daniel",
+    tier: "scale",
     status: "paused",
     physicalCardsEnabled: false,
     spendLevel: 10_000,
@@ -422,7 +431,8 @@ export const partnerSpecs: PartnerSpec[] = [
     contractStart: "2024-03-01",
     renewalDate: "2026-08-31",
     annualContractValue: 72_000,
-    accountManager: AM.maya,
+    owner: "maya",
+    tier: "core",
     status: "churned",
     physicalCardsEnabled: false,
     spendLevel: 100_000,
@@ -495,7 +505,8 @@ export const partnerSpecs: PartnerSpec[] = [
     contractStart: "2026-06-01",
     renewalDate: "2027-06-01",
     annualContractValue: 30_000,
-    accountManager: AM.priya,
+    owner: "priya",
+    tier: "scale",
     status: "live",
     physicalCardsEnabled: false,
     spendLevel: 32_000,
@@ -545,7 +556,8 @@ export const partnerSpecs: PartnerSpec[] = [
     contractStart: "2024-03-26",
     renewalDate: "2027-03-25",
     annualContractValue: 96_000,
-    accountManager: AM.maya,
+    owner: "maya",
+    tier: "core",
     status: "live",
     physicalCardsEnabled: true,
     spendLevel: 150_000,
@@ -589,7 +601,8 @@ export const partnerSpecs: PartnerSpec[] = [
     contractStart: "2023-01-21",
     renewalDate: "2027-01-20",
     annualContractValue: 300_000,
-    accountManager: AM.daniel,
+    owner: "daniel",
+    tier: "strategic",
     status: "live",
     physicalCardsEnabled: true,
     spendLevel: 500_000,
@@ -647,7 +660,8 @@ export const partnerSpecs: PartnerSpec[] = [
     contractStart: "2024-12-21",
     renewalDate: "2026-12-20",
     annualContractValue: 84_000,
-    accountManager: AM.priya,
+    owner: "maya",
+    tier: "core",
     status: "live",
     physicalCardsEnabled: true,
     spendLevel: 85_000,
@@ -717,7 +731,8 @@ export const partnerSpecs: PartnerSpec[] = [
     contractStart: "2025-02-06",
     renewalDate: "2027-02-05",
     annualContractValue: 60_000,
-    accountManager: AM.daniel,
+    owner: "daniel",
+    tier: "core",
     status: "live",
     physicalCardsEnabled: false,
     spendLevel: 80_000,
@@ -752,7 +767,8 @@ export const partnerSpecs: PartnerSpec[] = [
     contractStart: "2024-03-16",
     renewalDate: "2027-03-15",
     annualContractValue: 240_000,
-    accountManager: AM.priya,
+    owner: "priya",
+    tier: "core",
     status: "live",
     physicalCardsEnabled: true,
     spendLevel: 230_000,
@@ -803,7 +819,8 @@ export const partnerSpecs: PartnerSpec[] = [
     contractStart: "2025-01-02",
     renewalDate: "2027-01-02",
     annualContractValue: 24_000,
-    accountManager: AM.maya,
+    owner: "maya",
+    tier: "scale",
     status: "live",
     physicalCardsEnabled: false,
     spendLevel: 23_000,

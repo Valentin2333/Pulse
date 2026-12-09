@@ -1,14 +1,21 @@
 import { describe, expect, it } from "vitest";
 import { AS_OF, daysBetween } from "@/lib/as-of";
 import {
+  ConnectorSchema,
+  ContactSchema,
   DailyMetricSchema,
   EscalationSchema,
+  ImportJobSchema,
   NoteSchema,
   PartnerSchema,
+  RenewalSchema,
   RevenueMonthlySchema,
+  TaskSchema,
+  TeamMemberSchema,
 } from "@/lib/schemas";
 import type { DailyMetric, Partner } from "@/lib/types";
 import { DEFAULT_SEED, generateDataset } from "./generate";
+import { partnerSpecs } from "./partners";
 
 const data = generateDataset(DEFAULT_SEED);
 
@@ -50,6 +57,9 @@ const lastNoteDays = (id: string) => {
 const revenue = (id: string, month: string) =>
   data.revenueMonthly.find((r) => r.partnerId === id && r.month === month)?.revenueUsd ?? 0;
 const live = data.partners.filter((p) => p.status === "live");
+const STORY_NAMES = new Set(partnerSpecs.map((s) => s.name));
+const story = data.partners.filter((p) => STORY_NAMES.has(p.name));
+const liveStory = live.filter((p) => STORY_NAMES.has(p.name));
 
 describe("generateDataset", () => {
   it("is deterministic per seed", () => {
@@ -58,15 +68,38 @@ describe("generateDataset", () => {
   });
 
   it("produces rows that match the schemas", () => {
+    for (const m of data.team) TeamMemberSchema.parse(m);
     for (const p of data.partners) PartnerSchema.parse(p);
     for (const m of data.dailyMetrics) DailyMetricSchema.parse(m);
     for (const e of data.escalations) EscalationSchema.parse(e);
     for (const n of data.notes) NoteSchema.parse(n);
     for (const r of data.revenueMonthly) RevenueMonthlySchema.parse(r);
+    for (const c of data.contacts) ContactSchema.parse(c);
+    for (const r of data.renewals) RenewalSchema.parse(r);
+    for (const t of data.tasks) TaskSchema.parse(t);
+    for (const j of data.importJobs) ImportJobSchema.parse(j);
+    for (const c of data.connectors) ConnectorSchema.parse(c);
+  });
+
+  it("keeps every timestamp on or before the demo date", () => {
+    const end = `${AS_OF}T23:59:59.999Z`;
+    const stamps = [
+      ...data.escalations.flatMap((e) => [e.openedAt, e.resolvedAt]),
+      ...data.notes.map((n) => n.createdAt),
+      ...data.contacts.map((c) => c.lastContactedAt),
+      ...data.renewals.map((r) => r.updatedAt),
+      ...data.tasks.flatMap((t) => [t.createdAt, t.completedAt]),
+      ...data.importJobs.map((j) => j.createdAt),
+      ...data.connectors.map((c) => c.lastSyncAt),
+    ].filter((s): s is string => s !== null);
+    for (const s of stamps) {
+      expect(s.endsWith("Z")).toBe(true);
+      expect(s <= end).toBe(true);
+    }
   });
 
   it("has the expected shape and unique ids", () => {
-    expect(data.partners).toHaveLength(12);
+    expect(data.partners).toHaveLength(60);
     for (const p of data.partners) {
       const days = metricsOf(p.id);
       expect(days).toHaveLength(365);
@@ -84,16 +117,31 @@ describe("generateDataset", () => {
       for (const n of notes) expect(n.createdAt.slice(0, 10) <= AS_OF).toBe(true);
       for (const e of esc) if (e.resolvedAt) expect(e.resolvedAt > e.openedAt).toBe(true);
     }
-    const ids = [...data.partners, ...data.escalations, ...data.notes].map((x) => x.id);
+    const ids = [
+      ...data.team,
+      ...data.partners,
+      ...data.escalations,
+      ...data.notes,
+      ...data.contacts,
+      ...data.renewals,
+      ...data.tasks,
+      ...data.importJobs,
+      ...data.connectors,
+    ].map((x) => x.id);
     expect(new Set(ids).size).toBe(ids.length);
-    expect(new Set(data.partners.map((p) => p.accountManager)).size).toBe(3);
+    expect(new Set(data.partners.map((p) => p.name)).size).toBe(60);
   });
 
   it("keeps live partners' last-30-day spend in range", () => {
-    for (const p of live) {
+    for (const p of liveStory) {
       const s = spend(p.id, LAST30);
       expect(s).toBeGreaterThan(400_000);
       expect(s).toBeLessThan(25_000_000);
+    }
+    for (const p of live) {
+      const s = spend(p.id, LAST30);
+      expect(s).toBeGreaterThan(300_000);
+      expect(s).toBeLessThan(40_000_000);
     }
   });
 
@@ -140,20 +188,27 @@ describe("generateDataset", () => {
     ).toBe(true);
   });
 
-  it("only the decline-spike partner is above 5%, only the churning one dropped ≥30%", () => {
+  it("only the decline-spike partner is above 5%; at most 2 extra ≥30% spend drops", () => {
     for (const p of data.partners) {
       if (p.name !== "Brightpath Bank") expect(declineRate(p.id)).toBeLessThanOrEqual(0.05);
-      const prev = spend(p.id, PREV30);
-      if (p.name !== "Harbourline Money" && prev > 0) {
+    }
+    for (const p of story) {
+      if (p.name !== "Harbourline Money" && spend(p.id, PREV30) > 0) {
         expect(spendChange(p.id)).toBeGreaterThan(-0.3);
       }
     }
+    const drops = live.filter(
+      (p) => !STORY_NAMES.has(p.name) && spend(p.id, PREV30) > 0 && spendChange(p.id) <= -0.3,
+    );
+    expect(drops.length).toBeGreaterThanOrEqual(1);
+    expect(drops.length).toBeLessThanOrEqual(2);
   });
 
   it("stories 4–6: paused, churned and new partners", () => {
     expect(data.partners.filter((p) => p.status === "paused").map((p) => p.name)).toEqual([
       "Kestrel Pay",
     ]);
+    expect(data.partners.filter((p) => p.status === "churned").length).toBeLessThanOrEqual(4);
     const churned = partner("Ostara Market");
     expect(churned.status).toBe("churned");
     expect(revenue(churned.id, "2025-11-01")).toBeGreaterThan(0);
@@ -178,15 +233,20 @@ describe("generateDataset", () => {
     expect(usdc / total).toBeGreaterThan(0.95);
   });
 
-  it("live partners have recent contact, except the churning one", () => {
-    for (const p of live) {
+  it("live story partners have recent contact, except the churning one", () => {
+    for (const p of liveStory) {
       if (p.name === "Harbourline Money") expect(lastNoteDays(p.id)).toBeGreaterThan(45);
       else expect(lastNoteDays(p.id)).toBeLessThanOrEqual(45);
     }
+    const cold = live.filter((p) => !STORY_NAMES.has(p.name) && lastNoteDays(p.id) > 45);
+    expect(cold.length).toBeGreaterThanOrEqual(2);
+    expect(cold.length).toBeLessThanOrEqual(4);
   });
 
   it("spreads renewals across buckets", () => {
     const days = live.map((p) => daysBetween(AS_OF, p.renewalDate));
+    for (const d of days) expect(d).toBeLessThanOrEqual(366);
+    expect(days.filter((d) => d >= 0 && d <= 120).length).toBeGreaterThanOrEqual(20);
     expect(days.some((d) => d >= 0 && d <= 30)).toBe(true);
     expect(days.some((d) => d > 30 && d <= 60)).toBe(true);
     expect(days.some((d) => d > 60 && d <= 90)).toBe(true);

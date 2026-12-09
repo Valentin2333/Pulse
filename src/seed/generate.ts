@@ -1,8 +1,20 @@
 import { AS_OF, addDays, addMonths, dateRange, daysBetween, monthStart } from "@/lib/as-of";
 import type { DailyMetric, Escalation, Note, Partner, RevenueMonthly } from "@/lib/types";
 import type { Dataset } from "./dataset";
+import { generatedSpecs } from "./generated";
 import { type PartnerSpec, partnerSpecs } from "./partners";
 import { Rng } from "./prng";
+import { buildTeam, type OwnerKey } from "./team";
+import {
+  buildConnectors,
+  buildContacts,
+  buildImportJobs,
+  buildRenewal,
+  buildTasks,
+  enrichActivity,
+  healthBandOf,
+  type PartnerContext,
+} from "./workflow";
 
 export const DEFAULT_SEED = 20261130;
 
@@ -180,24 +192,50 @@ function buildNotes(spec: PartnerSpec, partnerId: string, days: DailyMetric[], r
       partnerId,
       createdAt: timestamp(rng, n.on),
       type: n.type,
+      subject: null,
       body: n.body,
       authorId: null,
+      contactId: null,
     }));
 }
 
-/** Deterministic: the same seed always returns an identical dataset. */
+/** Partners in generation order: the 12 v1 story partners first, then the generated ones. */
+function allSpecs(rng: Rng): PartnerSpec[] {
+  return [...partnerSpecs, ...generatedSpecs(rng)];
+}
+
+/**
+ * Deterministic: the same seed always returns an identical dataset.
+ *
+ * Streams: the team has its own generator; each partner gets `master.fork()` in order (the v1
+ * story partners first, so their numbers are unchanged from v1); the workflow layer (contacts,
+ * renewals, tasks, imports, connectors) uses forks taken after all partners.
+ */
 export function generateDataset(seed: number = DEFAULT_SEED): Dataset {
+  const team = buildTeam(new Rng(seed ^ 0x7ea1_5eed));
   const master = new Rng(seed);
   const dataset: Dataset = {
+    team: team.members,
     partners: [],
     dailyMetrics: [],
     escalations: [],
     notes: [],
     revenueMonthly: [],
+    contacts: [],
+    renewals: [],
+    tasks: [],
+    importJobs: [],
+    connectors: [],
   };
 
-  for (const spec of partnerSpecs) {
-    const rng = master.fork();
+  // The generated specs need their own stream, drawn after the 12 story forks.
+  const storyRngs = partnerSpecs.map(() => master.fork());
+  const specs = allSpecs(master.fork());
+  const contexts: PartnerContext[] = [];
+  const ownerKeyById = new Map<string, OwnerKey>();
+
+  specs.forEach((spec, i) => {
+    const rng = storyRngs[i] ?? master.fork();
     const id = rng.uuid();
     const partner: Partner = {
       id,
@@ -206,21 +244,45 @@ export function generateDataset(seed: number = DEFAULT_SEED): Dataset {
       region: spec.region,
       markets: [...spec.markets],
       plan: spec.plan,
+      tier: spec.tier,
       contractStart: spec.contractStart,
       renewalDate: spec.renewalDate,
       annualContractValue: spec.annualContractValue,
-      accountManager: spec.accountManager,
+      ownerId: team.idOf(spec.owner),
       status: spec.status,
       physicalCardsEnabled: spec.physicalCardsEnabled,
     };
+    ownerKeyById.set(id, spec.owner);
     const days = simulateDays(spec, id, rng);
+    const metrics = days.filter((d) => d.date >= METRICS_START);
+    const escalations = buildEscalations(spec, id, rng);
 
     dataset.partners.push(partner);
-    dataset.dailyMetrics.push(...days.filter((d) => d.date >= METRICS_START));
+    dataset.dailyMetrics.push(...metrics);
     dataset.revenueMonthly.push(...buildRevenue(spec, id, days));
-    dataset.escalations.push(...buildEscalations(spec, id, rng));
-    dataset.notes.push(...buildNotes(spec, id, days, rng));
+    dataset.escalations.push(...escalations);
+    contexts.push({ spec, partner, metrics, escalations, notes: buildNotes(spec, id, days, rng) });
+  });
+
+  const people = master.fork();
+  const deals = master.fork();
+  for (const ctx of contexts) {
+    const ownerId = ctx.partner.ownerId;
+    const { notes, contacts } = enrichActivity(ctx, buildContacts(ctx, people), ownerId, people);
+    dataset.notes.push(...notes);
+    dataset.contacts.push(...contacts);
+    dataset.renewals.push(buildRenewal(ctx, healthBandOf(ctx), deals));
   }
+
+  const ownerKeyOf = (partnerId: string): OwnerKey => {
+    const key = ownerKeyById.get(partnerId);
+    if (key === undefined) throw new Error(`No owner for ${partnerId}`);
+    return key;
+  };
+  dataset.tasks = buildTasks(contexts, team, ownerKeyOf, master.fork());
+  const hub = master.fork();
+  dataset.importJobs = buildImportJobs(team, hub);
+  dataset.connectors = buildConnectors(hub);
 
   return dataset;
 }

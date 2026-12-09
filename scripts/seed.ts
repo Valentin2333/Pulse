@@ -1,6 +1,7 @@
 /**
  * Writes the deterministic seed dataset to Supabase (replacing existing rows).
- * Usage: npm run seed   (needs NEXT_PUBLIC_SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY)
+ * Usage: npm run seed   (needs NEXT_PUBLIC_SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY;
+ * run migrations 0001 and 0002 first). Uses the service role, so RLS does not apply.
  */
 import { existsSync } from "node:fs";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
@@ -41,22 +42,47 @@ async function clear(table: string, key: string): Promise<void> {
 async function insert(table: string, rows: Record<string, unknown>[]): Promise<void> {
   for (let i = 0; i < rows.length; i += BATCH) {
     const { error } = await db.from(table).insert(rows.slice(i, i + BATCH));
-    if (error) throw new Error(`insert ${table}: ${error.message}`);
+    if (error) {
+      const detail = error.details ? ` (${error.details})` : "";
+      throw new Error(`insert ${table} rows ${i + 1}–${i + BATCH}: ${error.message}${detail}`);
+    }
   }
   console.log(`  ${table}: ${rows.length} rows`);
 }
+
+/** Children before parents, so foreign keys never block a delete. */
+const CLEAR_ORDER: [table: string, key: string][] = [
+  ["tasks", "id"],
+  ["renewals", "id"],
+  ["notes", "id"],
+  ["contacts", "id"],
+  ["import_jobs", "id"],
+  ["connectors", "id"],
+  ["escalations", "id"],
+  ["revenue_monthly", "partner_id"],
+  ["daily_metrics", "partner_id"],
+  ["partners", "id"],
+  ["team_members", "id"],
+];
 
 async function main(): Promise<void> {
   const data = generateDataset(DEFAULT_SEED);
   console.log(`Seeding Supabase with seed ${DEFAULT_SEED}…`);
 
-  // Children first, then partners.
-  await clear("notes", "id");
-  await clear("escalations", "id");
-  await clear("revenue_monthly", "partner_id");
-  await clear("daily_metrics", "partner_id");
-  await clear("partners", "id");
+  for (const [table, key] of CLEAR_ORDER) await clear(table, key);
 
+  // Parents first: team → partners → everything that references them.
+  await insert(
+    "team_members",
+    data.team.map((m) => ({
+      id: m.id,
+      name: m.name,
+      email: m.email,
+      role: m.role,
+      region: m.region,
+      title: m.title,
+    })),
+  );
   await insert(
     "partners",
     data.partners.map((p) => ({
@@ -66,10 +92,11 @@ async function main(): Promise<void> {
       region: p.region,
       markets: p.markets,
       plan: p.plan,
+      tier: p.tier,
       contract_start: p.contractStart,
       renewal_date: p.renewalDate,
       annual_contract_value_cents: cents(p.annualContractValue),
-      account_manager: p.accountManager,
+      owner_id: p.ownerId,
       status: p.status,
       physical_cards_enabled: p.physicalCardsEnabled,
     })),
@@ -101,22 +128,100 @@ async function main(): Promise<void> {
     })),
   );
   await insert(
+    "revenue_monthly",
+    data.revenueMonthly.map((r) => ({
+      partner_id: r.partnerId,
+      month: r.month,
+      revenue_usd_cents: cents(r.revenueUsd),
+    })),
+  );
+  // Contacts before notes (notes.contact_id references contacts).
+  await insert(
+    "contacts",
+    data.contacts.map((c) => ({
+      id: c.id,
+      partner_id: c.partnerId,
+      name: c.name,
+      title: c.title,
+      email: c.email,
+      role: c.role,
+      sentiment: c.sentiment,
+      is_primary: c.isPrimary,
+      last_contacted_at: c.lastContactedAt,
+    })),
+  );
+  await insert(
     "notes",
     data.notes.map((n) => ({
       id: n.id,
       partner_id: n.partnerId,
       created_at: n.createdAt,
       type: n.type,
+      subject: n.subject,
       body: n.body,
       author_id: n.authorId,
+      contact_id: n.contactId,
     })),
   );
   await insert(
-    "revenue_monthly",
-    data.revenueMonthly.map((r) => ({
+    "renewals",
+    data.renewals.map((r) => ({
+      id: r.id,
       partner_id: r.partnerId,
-      month: r.month,
-      revenue_usd_cents: cents(r.revenueUsd),
+      renewal_date: r.renewalDate,
+      current_acv_cents: cents(r.currentAcv),
+      proposed_acv_cents: r.proposedAcv === null ? null : cents(r.proposedAcv),
+      stage: r.stage,
+      forecast: r.forecast,
+      next_step: r.nextStep,
+      updated_at: r.updatedAt,
+    })),
+  );
+  await insert(
+    "tasks",
+    data.tasks.map((t) => ({
+      id: t.id,
+      partner_id: t.partnerId,
+      owner_id: t.ownerId,
+      title: t.title,
+      description: t.description,
+      due_date: t.dueDate,
+      remind_at: t.remindAt,
+      priority: t.priority,
+      status: t.status,
+      source: t.source,
+      playbook_key: t.playbookKey,
+      snoozed_until: t.snoozedUntil,
+      created_at: t.createdAt,
+      completed_at: t.completedAt,
+    })),
+  );
+  await insert(
+    "import_jobs",
+    data.importJobs.map((j) => ({
+      id: j.id,
+      kind: j.kind,
+      filename: j.filename,
+      total_rows: j.totalRows,
+      accepted_rows: j.acceptedRows,
+      rejected_rows: j.rejectedRows,
+      status: j.status,
+      errors: j.errors,
+      created_by: j.createdBy,
+      created_at: j.createdAt,
+    })),
+  );
+  await insert(
+    "connectors",
+    data.connectors.map((c) => ({
+      id: c.id,
+      kind: c.kind,
+      name: c.name,
+      description: c.description,
+      status: c.status,
+      last_sync_at: c.lastSyncAt,
+      records_synced: c.recordsSynced,
+      simulated: c.simulated,
     })),
   );
   console.log("Done.");
