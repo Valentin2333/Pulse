@@ -99,14 +99,14 @@ ${SIGNATURE}`,
     name: "Expansion opportunity",
     category: "expansion",
     description: "Usage is growing: propose the next step (new market, physical cards, plan).",
-    subject: "Growing {{partner_name}}'s programme into {{suggested_region}}",
+    subject: "Next step for {{partner_name}}'s programme: {{expansion_idea}}",
     body: `Hi {{contact_first_name}},
 
 Congratulations on the momentum: card spend reached {{spend_30d}} in the last 30 days, {{spend_change}} vs the previous period.
 
-Based on your volumes and where your customers are, launching cards in {{suggested_region}} looks like a natural next step. We already issue there, so the work is mostly configuration, compliance review and a short pilot rather than a new integration.
+Based on your volumes, the natural next step we see for your programme is: {{expansion_idea}}. It builds on what you already run with us, so the work is mostly configuration and a short pilot rather than a new integration.
 
-Would you be open to a 30-minute call to walk through timelines, pricing and what a pilot could look like? If {{suggested_region}} isn't a priority, I'd still value hearing which markets are.
+Would you be open to a 30-minute call to walk through timelines, pricing and what a pilot could look like? If this isn't a priority right now, I'd still value hearing what is.
 
 ${SIGNATURE}`,
   },
@@ -164,6 +164,7 @@ export const MERGE_FIELDS: { field: MergeField; label: string; example: string }
   { field: "decline_rate", label: "Decline rate (30 days)", example: "4.6%" },
   { field: "health_score", label: "Health score", example: "72" },
   { field: "open_escalation", label: "Latest open escalation", example: "3DS failures on EU BIN" },
+  { field: "expansion_idea", label: "Top expansion idea", example: "Launch in UK" },
   { field: "suggested_region", label: "Suggested expansion region", example: "UK" },
 ];
 
@@ -209,6 +210,8 @@ export function buildMergeContext(source: MergeSource): MergeContext {
   if (renewal?.proposedAcv != null) ctx.proposed_acv = formatCurrencyCompact(renewal.proposedAcv);
   const decline = summary.health.components.find((c) => c.key === "declineRate");
   if (decline !== undefined) ctx.decline_rate = formatPercent(decline.value);
+  const [topIdea] = summary.suggestions;
+  if (topIdea !== undefined) ctx.expansion_idea = topIdea.title;
   const region = summary.suggestions.find((s) => s.kind === "NEW_REGION")?.evidence.suggestedMarket;
   if (typeof region === "string") ctx.suggested_region = region;
   const latestOpen = (source.escalations ?? [])

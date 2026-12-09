@@ -2,7 +2,7 @@
 
 > Portfolio demo. All data is simulated. No real company names, logos or branding, including in the connector catalogue (generic categories only).
 
-Status: **v2 in progress – started 2026-12-09.** v1 (dashboard: portfolio, partner page, renewals, alerts) is shipped and live.
+Status: **v2 complete – 2026-12-09.** Local commits; not yet pushed or deployed.
 
 ## 1. The problem v2 solves
 
@@ -87,5 +87,5 @@ Senior AMs at a global card-issuing platform don't lack data. They lack a **syst
 | v1 dashboard | ✅ shipped |
 | Phase 0 foundations | ✅ committed (schemas, repository v2, actions, migration 0002, domain contracts) |
 | Phase 1 data/backend, domain logic, design system | ✅ committed (266 tests) |
-| Phase 2 features | 🔄 4 agents running (My Day & tasks, Account 360, Portfolio & pipeline, Data hub & templates) |
-| Phase 3 QA, README | ⏳ |
+| Phase 2 features | ✅ My Day & tasks, Account 360, portfolio & pipeline, data hub & templates |
+| Phase 3 QA, README | ✅ 152 e2e (desktop + mobile, axe: 0 serious/critical, no allowlist), 334 unit tests, README v2 |

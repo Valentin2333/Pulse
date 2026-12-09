@@ -21,8 +21,8 @@ import { ruleLabel, severityLabel, severityRank } from "@/components/ui/labels";
 import { EmptyState, PageHeader } from "@/components/ui/page-header";
 import { StatGrid, StatTile } from "@/components/ui/stat-tile";
 import type { AlertRule } from "@/lib/analytics/types";
-import { AS_OF, addDays } from "@/lib/as-of";
 import { getRepository } from "@/lib/data";
+import { openAlertTask } from "@/lib/domain";
 import { getPortfolio } from "@/lib/portfolio";
 import { severities } from "@/lib/schemas";
 import { getSession } from "@/lib/session";
@@ -49,14 +49,6 @@ function alertsHref(params: AlertParams, overrides: Partial<AlertParams> = {}): 
   return buildHref("/alerts", { ...params, ...overrides }, DEFAULTS);
 }
 
-/** Days to act, by severity, for tasks created from an alert. */
-const DUE_IN: Record<Severity, number> = { high: 1, med: 3, low: 7 };
-
-/** Prefix that ties an alert task to its rule (used to detect an existing task). */
-function taskPrefix(rule: AlertRule): string {
-  return `${ruleLabel[rule]}:`;
-}
-
 export default async function AlertsPage({
   searchParams,
 }: {
@@ -76,26 +68,20 @@ export default async function AlertsPage({
   const scoped = portfolio.partners.filter(
     (s) => s.partner.status !== "churned" && (!isMine || s.partner.ownerId === session.user.id),
   );
-  const alertTasks = tasks.filter((t) => t.source === "alert" && t.partnerId !== null);
 
   const all: InboxAlert[] = scoped
     .flatMap((s) =>
-      s.alerts.map((alert): InboxAlert => {
-        const prefix = taskPrefix(alert.rule);
-        return {
+      s.alerts.map(
+        (alert): InboxAlert => ({
           alert,
           partnerName: s.partner.name,
           tier: s.partner.tier,
           acv: s.partner.annualContractValue,
           ownerName: s.owner?.name ?? "Unassigned",
           chips: evidenceChips(alert),
-          taskTitle: `${prefix} ${alert.title} · ${s.partner.name}`.slice(0, 200),
-          taskDueDate: addDays(AS_OF, DUE_IN[alert.severity]),
-          hasTask: alertTasks.some(
-            (t) => t.partnerId === alert.partnerId && t.title.startsWith(prefix),
-          ),
-        };
-      }),
+          hasTask: openAlertTask(alert, tasks) !== undefined,
+        }),
+      ),
     )
     .sort(
       (a, b) =>

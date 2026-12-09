@@ -39,6 +39,16 @@ export const toneSolidClass: Record<CanonicalTone, string> = {
   accent: "bg-accent",
 };
 
+/** Fills behind text (solid Badge): white text ≥ 4.5:1 in both themes; warning takes dark text. */
+export const toneFillClass: Record<CanonicalTone, string> = {
+  positive: "bg-positive-solid text-white",
+  warning: "bg-warning text-gray-12 dark:text-canvas",
+  critical: "bg-critical-solid text-white",
+  info: "bg-info-solid text-white",
+  neutral: "bg-neutral-solid text-white",
+  accent: "bg-accent text-fg-on-accent",
+};
+
 /** Text colour for a tone (AA on surface and on its soft background). */
 export const toneTextClass: Record<CanonicalTone, string> = {
   positive: "text-positive-fg",
@@ -82,13 +92,7 @@ export function Badge({
         size === "md" ? "h-5 px-1.5 text-caption" : "h-4.5 px-1 text-micro",
         variant === "soft" && toneSoftClass[t],
         variant === "outline" && cn("border-line bg-transparent", toneTextClass[t]),
-        variant === "solid" &&
-          cn(
-            "border-transparent text-white",
-            toneSolidClass[t],
-            t === "warning" && "text-gray-12 dark:text-[#0b0b0d]",
-            t === "neutral" && "bg-gray-9",
-          ),
+        variant === "solid" && cn("border-transparent", toneFillClass[t]),
         className,
       )}
     >

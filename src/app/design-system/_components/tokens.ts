@@ -165,7 +165,10 @@ export const ACCENT_TOKENS: ColorToken[] = [
 export interface StatusToken {
   tone: "positive" | "warning" | "critical" | "info" | "neutral";
   meaning: string;
+  /** Dots, bars, chart-like marks (not behind text). */
   solid: [string, string];
+  /** Fill behind badge text (white, or dark for warning), ≥ 4.5:1 in both themes. */
+  fill: [string, string];
   fg: [string, string];
 }
 
@@ -174,30 +177,35 @@ export const STATUS_TOKENS: StatusToken[] = [
     tone: "positive",
     meaning: "Healthy, done, up-is-good deltas",
     solid: ["#0aac23", "#0aac23"],
+    fill: ["#13802b", "#13802b"],
     fg: ["#0d6b20", "#5cd26e"],
   },
   {
     tone: "warning",
     meaning: "Watch, due soon, needs attention",
     solid: ["#fbb315", "#fbb315"],
+    fill: ["#fbb315", "#fbb315"],
     fg: ["#8a5000", "#f3c14f"],
   },
   {
     tone: "critical",
     meaning: "At risk, overdue, errors, destructive",
     solid: ["#dc3c3d", "#dc3c3d"],
+    fill: ["#d4383a", "#d93b3d"],
     fg: ["#b4232a", "#ff8c86"],
   },
   {
     tone: "info",
     meaning: "Informational, in progress, reminders",
     solid: ["#257de0", "#338ced"],
+    fill: ["#1f6fd1", "#1f6fd1"],
     fg: ["#1d5bb5", "#7fb3ff"],
   },
   {
     tone: "neutral",
     meaning: "Metadata, churned, not started",
     solid: ["#8b8b95", "#6e6e79"],
+    fill: ["#62626c", "#5e5e68"],
     fg: ["#55555e", "#a6a6b0"],
   },
 ];

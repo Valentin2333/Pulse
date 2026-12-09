@@ -1,9 +1,12 @@
 "use server";
 
 import { z } from "zod";
+import type { AlertRule } from "@/lib/analytics";
 import { AS_OF, addDays, nowIso } from "@/lib/as-of";
 import { getRepository } from "@/lib/data";
+import { alertTaskDueDate, alertTaskTitle, openAlertTask } from "@/lib/domain/alert-tasks";
 import { playbookKey, RENEWAL_PLAYBOOK } from "@/lib/domain/playbook";
+import { getPortfolio } from "@/lib/portfolio";
 import { NewTaskSchema, TaskPatchSchema } from "@/lib/schemas";
 import type { Task } from "@/lib/types";
 import { requireWriter } from "./guard";
@@ -38,30 +41,53 @@ export async function createTask(input: unknown): Promise<ActionResult<Task>> {
   }
 }
 
-/** Create a task from an alert (source "alert"), owned by the acting user. */
+const AlertTaskInput = z.object({
+  partnerId: z.uuid(),
+  rule: z.enum([
+    "SPEND_DROP",
+    "DECLINE_RATE",
+    "RENEWAL_WITH_ESCALATIONS",
+    "NO_RECENT_CONTACT",
+  ] as const satisfies readonly AlertRule[]),
+});
+
+/**
+ * Create the follow-up task for a live alert (source "alert"), owned by the acting user. The alert
+ * is looked up server-side; title and due date come from the shared alert-task rules. Idempotent:
+ * an open task for the same alert is returned instead of creating a duplicate.
+ */
 export async function createTaskFromAlert(input: unknown): Promise<ActionResult<Task>> {
-  const parsed = z
-    .object({
-      partnerId: z.uuid(),
-      title: z.string().trim().min(3).max(200),
-      dueDate: z.iso.date(),
-    })
-    .safeParse(input);
+  const parsed = AlertTaskInput.safeParse(input);
   if (!parsed.success) return invalid(parsed.error);
   const user = await requireWriter();
-  const task = await (await getRepository()).addTask({
-    partnerId: parsed.data.partnerId,
-    ownerId: user.id,
-    title: parsed.data.title,
-    description: null,
-    dueDate: parsed.data.dueDate,
-    remindAt: null,
-    priority: "high",
-    source: "alert",
-    playbookKey: null,
-  });
-  revalidateWorkspace(task.partnerId);
-  return { ok: true, data: task, message: "Task created from alert" };
+  try {
+    const { partnerId, rule } = parsed.data;
+    const [portfolio, repo] = await Promise.all([getPortfolio(), getRepository()]);
+    const summary = portfolio.partners.find((s) => s.partner.id === partnerId);
+    const alert = summary?.alerts.find((a) => a.rule === rule);
+    if (summary === undefined || alert === undefined) {
+      return failure("This alert is no longer active.");
+    }
+    const existing = openAlertTask(alert, await repo.listTasks({ partnerId, status: "open" }));
+    if (existing !== undefined) {
+      return { ok: true, data: existing, message: "A follow-up task is already open" };
+    }
+    const task = await repo.addTask({
+      partnerId,
+      ownerId: user.id,
+      title: alertTaskTitle(alert, summary.partner.name),
+      description: alert.message,
+      dueDate: alertTaskDueDate(alert, AS_OF),
+      remindAt: null,
+      priority: alert.severity,
+      source: "alert",
+      playbookKey: null,
+    });
+    revalidateWorkspace(task.partnerId);
+    return { ok: true, data: task, message: "Task created from alert" };
+  } catch {
+    return failure("Could not save the task. Please try again.");
+  }
 }
 
 const UpdateTaskInput = z.object({ id: z.uuid(), patch: TaskPatchSchema });

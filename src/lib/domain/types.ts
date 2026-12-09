@@ -126,6 +126,7 @@ export type MergeField =
   | "decline_rate"
   | "health_score"
   | "open_escalation"
+  | "expansion_idea"
   | "suggested_region";
 
 export type MergeContext = Partial<Record<MergeField, string>>;

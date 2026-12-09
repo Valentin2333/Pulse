@@ -53,9 +53,18 @@ export function DocBlock({
       </div>
       {children}
       {code ? (
-        <pre className="scrollbar-none overflow-x-auto rounded-lg border border-line bg-sunken px-3.5 py-2.5 font-mono text-[12px] text-fg-muted leading-5">
-          <code>{code}</code>
-        </pre>
+        // A named, focusable region so keyboard users can scroll long snippets (axe
+        // scrollable-region-focusable); <section> with a label is the region landmark.
+        <section
+          // biome-ignore lint/a11y/noNoninteractiveTabindex: scrollable code must be reachable by keyboard (WCAG 2.1.1).
+          tabIndex={0}
+          aria-label={`${title}: code example`}
+          className="focus-ring scrollbar-none overflow-x-auto rounded-lg border border-line bg-sunken"
+        >
+          <pre className="w-max min-w-full px-3.5 py-2.5 font-mono text-[12px] text-fg-muted leading-5">
+            <code>{code}</code>
+          </pre>
+        </section>
       ) : null}
     </div>
   );

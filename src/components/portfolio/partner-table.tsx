@@ -138,7 +138,8 @@ export function PartnerTable({
               interactive
               data-testid="partner-row"
               data-partner-id={row.id}
-              className={row.status === "churned" ? "opacity-70" : undefined}
+              // Churned rows: sunken wash + the "Churned" health badge (no opacity, keeps AA).
+              className={row.status === "churned" ? "[&>td]:bg-sunken" : undefined}
             >
               <TableCell className="max-w-72">
                 <div className="flex items-center gap-3">
@@ -208,7 +209,7 @@ export function PartnerTable({
             data-partner-id={row.id}
             className={cn(
               "relative px-4 py-3.5 transition-colors active:bg-hover",
-              row.status === "churned" && "opacity-70",
+              row.status === "churned" && "bg-sunken",
             )}
           >
             <div className="flex items-start gap-3">

@@ -8,14 +8,8 @@ import { Card, CardHeader } from "@/components/ui/card";
 import { ruleLabel, severityRank, suggestionLabel } from "@/components/ui/labels";
 import { toast } from "@/components/ui/toast";
 import { createTaskFromAlert } from "@/lib/actions/tasks";
-import type { Alert, ExpansionSuggestion } from "@/lib/analytics/types";
-import { AS_OF, addDays } from "@/lib/as-of";
+import type { Alert, AlertRule, ExpansionSuggestion } from "@/lib/analytics/types";
 import { useAccount } from "./account-context";
-
-/** Title of the task created from an alert; also used to detect an existing one. */
-export function alertTaskTitle(alert: Alert, partnerName: string): string {
-  return `${alert.title} · ${partnerName}`;
-}
 
 function AlertRow({ alert, hasTask }: { alert: Alert; hasTask: boolean }) {
   const { data } = useAccount();
@@ -23,17 +17,13 @@ function AlertRow({ alert, hasTask }: { alert: Alert; hasTask: boolean }) {
   const [pending, startTransition] = useTransition();
   const create = () =>
     startTransition(async () => {
-      const result = await createTaskFromAlert({
-        partnerId: data.partnerId,
-        title: alertTaskTitle(alert, data.partnerName),
-        dueDate: alert.severity === "high" ? AS_OF : addDays(AS_OF, 2),
-      });
+      const result = await createTaskFromAlert({ partnerId: data.partnerId, rule: alert.rule });
       if (!result.ok) {
         toast.error(result.error);
         return;
       }
       setCreated(true);
-      toast.success("Task created", { description: result.data.title });
+      toast.success(result.message ?? "Task created", { description: result.data.title });
     });
   return (
     <li
@@ -67,10 +57,16 @@ function AlertRow({ alert, hasTask }: { alert: Alert; hasTask: boolean }) {
   );
 }
 
-export function AlertsPanel({ alerts, taskTitles }: { alerts: Alert[]; taskTitles: string[] }) {
-  const { data } = useAccount();
+export function AlertsPanel({
+  alerts,
+  coveredRules,
+}: {
+  alerts: Alert[];
+  /** Rules whose alert already has an open follow-up task (see `openAlertTask`). */
+  coveredRules: AlertRule[];
+}) {
   const sorted = [...alerts].sort((a, b) => severityRank[a.severity] - severityRank[b.severity]);
-  const existing = new Set(taskTitles);
+  const covered = new Set(coveredRules);
   return (
     <Card aria-labelledby="alerts-heading" data-testid="partner-alerts">
       <CardHeader
@@ -94,11 +90,7 @@ export function AlertsPanel({ alerts, taskTitles }: { alerts: Alert[]; taskTitle
         ) : (
           <ul className="flex flex-col gap-2">
             {sorted.map((a) => (
-              <AlertRow
-                key={a.id}
-                alert={a}
-                hasTask={existing.has(alertTaskTitle(a, data.partnerName))}
-              />
+              <AlertRow key={a.id} alert={a} hasTask={covered.has(a.rule)} />
             ))}
           </ul>
         )}

@@ -120,7 +120,6 @@ function StageStepper({
                 type="button"
                 disabled={disabled}
                 aria-current={current ? "step" : undefined}
-                aria-label={`${stageLabel[s]}${current ? " (current stage)" : done ? " (completed)" : ""}`}
                 onClick={() => (current ? undefined : onChange(s))}
                 data-testid={`stage-${s}`}
                 className={cn(
@@ -152,7 +151,12 @@ function StageStepper({
                     aria-hidden="true"
                   />
                 </span>
-                <span className="font-medium">{stageLabel[s]}</span>
+                <span className="font-medium">
+                  {stageLabel[s]}
+                  {current || done ? (
+                    <span className="sr-only">{current ? " (current stage)" : " (completed)"}</span>
+                  ) : null}
+                </span>
               </button>
             </li>
           );

@@ -14,11 +14,16 @@ test.describe("Partners portfolio", () => {
 
   test("My book vs All accounts", async ({ page }) => {
     await page.goto("/partners");
-    await expect(page.getByRole("radio", { name: /^My book/ })).toBeChecked();
-    await (await hydrated(page.getByRole("radio", { name: /^All accounts/ }))).click();
+    const scope = page.getByRole("navigation", { name: "Scope" });
+    await expect(scope.getByRole("link", { name: /^My book/ })).toHaveAttribute(
+      "aria-current",
+      "page",
+    );
+    // Plain links: work before hydration.
+    await scope.getByRole("link", { name: /^All accounts/ }).click();
     await expect(page).toHaveURL(/scope=all/);
     await expect(partnerItems(page)).toHaveCount(57);
-    await page.getByRole("radio", { name: /^My book/ }).click();
+    await scope.getByRole("link", { name: /^My book/ }).click();
     await expect(partnerItems(page)).toHaveCount(11);
   });
 

@@ -49,9 +49,10 @@ test.describe("Tasks", () => {
     await expect(page).toHaveURL(/source=playbook/);
     for (const row of await taskItems(page).all()) await expect(row).toContainText("Playbook");
 
-    await page.getByRole("radio", { name: "Team" }).click();
+    const scope = page.getByRole("navigation", { name: "Task scope" });
+    await scope.getByRole("link", { name: "Team" }).click();
     await expect(page).toHaveURL(/scope=team/);
-    await expect(page.getByRole("radio", { name: "Team" })).toBeChecked();
+    await expect(scope.getByRole("link", { name: "Team" })).toHaveAttribute("aria-current", "page");
   });
 
   test("edit sheet validates and saves", async ({ page }) => {

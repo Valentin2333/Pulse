@@ -3,6 +3,7 @@
 import { RadioGroup as RadioPrimitive } from "radix-ui";
 import { type ReactNode, useId } from "react";
 import { cn } from "./cn";
+import { segmentClass, segmentTrackClass } from "./segmented-links";
 
 export interface RadioOption<V extends string = string> {
   value: V;
@@ -111,11 +112,7 @@ export function SegmentedControl<V extends string = string>({
       value={value}
       onValueChange={(v) => onValueChange(v as V)}
       orientation="horizontal"
-      className={cn(
-        "inline-flex items-center gap-0.5 rounded-lg border border-line bg-sunken p-0.5",
-        fullWidth && "flex w-full",
-        className,
-      )}
+      className={cn(segmentTrackClass(fullWidth), className)}
       {...rest}
     >
       {options.map((option) => (
@@ -123,13 +120,7 @@ export function SegmentedControl<V extends string = string>({
           key={option.value}
           value={option.value}
           disabled={option.disabled}
-          className={cn(
-            "focus-ring inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-md font-medium text-fg-muted transition-[color,background-color,box-shadow] duration-150 hover:text-fg disabled:opacity-50 data-[state=checked]:bg-surface data-[state=checked]:text-fg data-[state=checked]:shadow-sm dark:data-[state=checked]:bg-gray-5 [&_svg]:size-3.5",
-            size === "sm"
-              ? "h-6 px-2 text-caption pointer-coarse:h-8"
-              : "h-7 px-2.5 text-small pointer-coarse:h-9",
-            fullWidth && "flex-1",
-          )}
+          className={segmentClass(size, fullWidth)}
         >
           {option.icon}
           {option.label}

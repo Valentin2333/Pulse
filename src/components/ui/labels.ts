@@ -1,4 +1,5 @@
 import type { AlertRule, HealthBand, RiskLevel, SuggestionKind } from "@/lib/analytics/types";
+import { ALERT_RULE_LABEL } from "@/lib/domain/alert-tasks";
 import type {
   ConnectorStatus,
   ContactRole,
@@ -76,12 +77,8 @@ export const severityTone: Record<Severity, CanonicalTone> = {
 
 export const severityRank: Record<Severity, number> = { high: 0, med: 1, low: 2 };
 
-export const ruleLabel: Record<AlertRule, string> = {
-  SPEND_DROP: "Spend drop",
-  DECLINE_RATE: "Decline rate",
-  RENEWAL_WITH_ESCALATIONS: "Renewal + escalations",
-  NO_RECENT_CONTACT: "No recent contact",
-};
+/** Alert rule names; shared with the alert-task titles in the domain layer. */
+export const ruleLabel: Record<AlertRule, string> = ALERT_RULE_LABEL;
 
 export const suggestionLabel: Record<SuggestionKind, string> = {
   NEW_REGION: "New region",

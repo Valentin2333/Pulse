@@ -2,6 +2,7 @@ import type { Alert, HealthScore } from "@/lib/analytics";
 import { addDays, daysBetween } from "@/lib/as-of";
 import { formatCurrencyCompact, formatDayCount } from "@/lib/format";
 import type { Partner, Renewal, Severity, Task, Tier } from "@/lib/types";
+import { openAlertTask } from "./alert-tasks";
 import type { PlaybookProgress, QueueItem, QueueItemKind } from "./types";
 
 export interface QueueInput {
@@ -10,6 +11,11 @@ export interface QueueInput {
   tasks: Task[];
   /** Active alerts on the user's accounts. */
   alerts: Alert[];
+  /**
+   * Tasks of any owner used to tell which alerts already have an open follow-up (a teammate's
+   * alert task covers the alert too). Defaults to `tasks`.
+   */
+  alertTasks?: Task[];
   partners: Partner[];
   renewals: Renewal[];
   playbook: Map<string, PlaybookProgress[]>;
@@ -128,11 +134,9 @@ export function buildDailyQueue(input: QueueInput): QueueItem[] {
     });
   }
 
-  const alertTaskPartners = new Set(
-    openTasks.filter((t) => t.source === "alert" && t.partnerId !== null).map((t) => t.partnerId),
-  );
+  const alertTasks = input.alertTasks ?? input.tasks;
   for (const alert of input.alerts) {
-    if (alertTaskPartners.has(alert.partnerId)) continue;
+    if (openAlertTask(alert, alertTasks) !== undefined) continue;
     const ctx = account(alert.partnerId);
     if (ctx.partner?.status === "churned") continue;
     const name = ctx.partner?.name;

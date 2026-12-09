@@ -96,7 +96,9 @@ test.describe("app shell", () => {
 
     // The lead sees the whole team's book by default.
     await page.goto("/partners");
-    await expect(page.getByRole("radio", { name: /^All accounts/ })).toBeChecked();
+    await expect(
+      page.getByRole("navigation", { name: "Scope" }).getByRole("link", { name: /^All accounts/ }),
+    ).toHaveAttribute("aria-current", "page");
   });
 
   test("theme toggle persists across reloads", async ({ page, isMobile }) => {

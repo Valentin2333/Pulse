@@ -73,7 +73,7 @@ describe("MERGE_FIELDS", () => {
   it("lists each field once with a label and example", () => {
     const fields = MERGE_FIELDS.map((f) => f.field);
     expect(new Set(fields).size).toBe(fields.length);
-    expect(fields).toHaveLength(17);
+    expect(fields).toHaveLength(18);
     for (const f of MERGE_FIELDS) expect(f.label && f.example).toBeTruthy();
   });
 });
@@ -116,6 +116,33 @@ describe("buildMergeContext", () => {
     expect(ctx.proposed_acv).toBeUndefined();
     expect(ctx.open_escalation).toBeUndefined();
     expect(ctx.suggested_region).toBeUndefined();
+    expect(ctx.expansion_idea).toBeUndefined();
+  });
+
+  it("fills expansion_idea from the top suggestion of any kind", () => {
+    const cards: ExpansionSuggestion = {
+      ...regionSuggestion,
+      id: `${PID}:PHYSICAL_CARDS`,
+      kind: "PHYSICAL_CARDS",
+      title: "Enable physical cards",
+      evidence: {},
+    };
+    const ctx = buildMergeContext({
+      summary: { ...summary, suggestions: [cards, regionSuggestion] },
+      contact: makeContact(),
+      sender: makeMember(),
+      renewal: null,
+      today: TODAY,
+    });
+    expect(ctx.expansion_idea).toBe("Enable physical cards");
+    expect(ctx.suggested_region).toBe("UK");
+
+    // The suggested expansion template renders completely without a NEW_REGION signal.
+    const template = EMAIL_TEMPLATES.find((t) => t.key === "expansion_intro");
+    if (template === undefined) throw new Error("missing template");
+    const rendered = renderTemplate(template, { ...ctx, suggested_region: undefined });
+    expect(rendered.missing).toEqual([]);
+    expect(rendered.subject).toContain("Enable physical cards");
   });
 
   it("prefers the renewal record and fills proposal, region and escalation when available", () => {

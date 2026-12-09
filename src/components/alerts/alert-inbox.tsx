@@ -24,10 +24,7 @@ export interface InboxAlert {
   acv: number;
   ownerName: string;
   chips: string[];
-  /** Title for the task this alert would create. */
-  taskTitle: string;
-  taskDueDate: string;
-  /** An alert task already exists for this alert. */
+  /** An open follow-up task already exists for this alert (see `openAlertTask`). */
   hasTask: boolean;
 }
 
@@ -144,12 +141,11 @@ export function AlertInbox({ items, showOwner }: { items: InboxAlert[]; showOwne
       markCreated(item.alert.id);
       const result = await createTaskFromAlert({
         partnerId: item.alert.partnerId,
-        title: item.taskTitle,
-        dueDate: item.taskDueDate,
+        rule: item.alert.rule,
       }).catch(() => ({ ok: false as const, error: "Could not reach the server." }));
       if (result.ok) {
-        toast.success("Task created", {
-          description: item.taskTitle,
+        toast.success(result.message ?? "Task created", {
+          description: result.data.title,
           action: { label: "View", onClick: () => router.push(route("/tasks")) },
         });
       } else {

@@ -52,8 +52,8 @@ export function PersonaSwitcher({
 }) {
   const { pending, switchTo } = usePersonaSwitch();
   const trigger = (
+    // The accessible name starts with the visible name and role (WCAG 2.5.3), then the action.
     <DropdownMenuTrigger
-      aria-label={`Acting as ${user.name}, ${memberRoleLabel[user.role]}. Switch persona`}
       className={cn(
         "focus-ring group flex items-center rounded-lg text-left transition-colors hover:bg-hover data-[state=open]:bg-hover",
         compact ? "size-10 justify-center" : "w-full gap-2.5 px-2 py-1.5",
@@ -62,13 +62,19 @@ export function PersonaSwitcher({
       )}
     >
       <Avatar name={user.name} size={compact ? "sm" : "md"} />
-      {compact ? null : (
+      {compact ? (
+        <span className="sr-only">
+          {user.name}, {memberRoleLabel[user.role]}, switch persona
+        </span>
+      ) : (
         <>
           <span className="flex min-w-0 flex-1 flex-col">
             <span className="truncate font-medium text-fg text-small">{user.name}</span>
+            <span className="sr-only">, </span>
             <span className="truncate text-caption text-fg-subtle">
               {memberRoleLabel[user.role]}
             </span>
+            <span className="sr-only">, switch persona</span>
           </span>
           <ChevronsUpDown className="size-4 shrink-0 text-fg-subtle" aria-hidden="true" />
         </>

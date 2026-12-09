@@ -22,6 +22,11 @@ export interface PageHeaderProps {
   eyebrow?: ReactNode;
   /** Extra row under the description (meta chips, avatars, tabs). */
   children?: ReactNode;
+  /**
+   * Element for the title. Pages keep the default h1; use "p" (or "h2") for demos and previews
+   * so the page still has exactly one h1.
+   */
+  titleAs?: "h1" | "h2" | "p";
   className?: string;
 }
 
@@ -33,6 +38,7 @@ export function PageHeader({
   breadcrumbs,
   eyebrow,
   children,
+  titleAs: Title = "h1",
   className,
 }: PageHeaderProps) {
   return (
@@ -41,7 +47,9 @@ export function PageHeader({
       <div className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
         <div className="min-w-0">
           {eyebrow ? <div className="mb-2 flex flex-wrap items-center gap-2">{eyebrow}</div> : null}
-          <h1 className="text-balance text-fg text-h1 md:text-[1.75rem] md:leading-9">{title}</h1>
+          <Title className="text-balance text-fg text-h1 md:text-[1.75rem] md:leading-9">
+            {title}
+          </Title>
           {description ? (
             <p className="mt-1.5 max-w-2xl text-pretty text-body text-fg-muted">{description}</p>
           ) : null}

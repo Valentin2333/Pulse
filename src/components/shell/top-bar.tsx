@@ -34,7 +34,6 @@ export function TopBar({
         <button
           type="button"
           onClick={onOpenPalette}
-          aria-label="Search partners, pages and actions"
           aria-keyshortcuts="Control+K Meta+K"
           className={cn(
             "focus-ring group hidden h-9 w-full max-w-sm items-center gap-2 rounded-lg border border-line bg-surface px-3 text-left text-fg-subtle text-small shadow-xs transition-colors hover:border-line-strong hover:text-fg-muted sm:flex dark:bg-sunken",

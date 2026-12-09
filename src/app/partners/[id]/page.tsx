@@ -27,9 +27,11 @@ import { Card } from "@/components/ui/card";
 import { Delta } from "@/components/ui/delta";
 import { EmptyState } from "@/components/ui/empty-state";
 import { StatGrid, StatTile } from "@/components/ui/stat-tile";
+import type { AlertRule } from "@/lib/analytics";
 import { AS_OF } from "@/lib/as-of";
 import {
   buildMergeContext,
+  openAlertTask,
   playbookProgress,
   stakeholderGaps,
   suggestTemplate,
@@ -154,7 +156,9 @@ export default async function PartnerPage({ params, searchParams }: Props) {
           detail={detail}
           playbook={playbook}
           gapCount={gaps.length}
-          openTaskTitles={openTasks.map((t) => t.title)}
+          coveredAlertRules={summary.alerts
+            .filter((a) => openAlertTask(a, openTasks) !== undefined)
+            .map((a) => a.rule)}
           churned={churned}
         />
       ) : null}
@@ -205,13 +209,14 @@ function Overview({
   detail: d,
   playbook: pb,
   gapCount,
-  openTaskTitles,
+  coveredAlertRules,
   churned: isChurned,
 }: {
   detail: PartnerDetail;
   playbook: PlaybookProgress[];
   gapCount: number;
-  openTaskTitles: string[];
+  /** Alert rules that already have an open follow-up task. */
+  coveredAlertRules: AlertRule[];
   churned: boolean;
 }) {
   const s = d.summary;
@@ -247,7 +252,7 @@ function Overview({
 
         {isChurned ? null : (
           <div className="order-2 lg:order-none">
-            <AlertsPanel alerts={s.alerts} taskTitles={openTaskTitles} />
+            <AlertsPanel alerts={s.alerts} coveredRules={coveredAlertRules} />
           </div>
         )}
 

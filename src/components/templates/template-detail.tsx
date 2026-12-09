@@ -34,6 +34,7 @@ const MISSING_REASON: Partial<Record<string, string>> = {
   contact_name: "the account has no contacts on file",
   proposed_acv: "no renewal proposal has been recorded yet",
   open_escalation: "the account has no open escalation",
+  expansion_idea: "there is no expansion signal for this account",
   suggested_region: "there is no new-region expansion signal for this account",
   days_to_renewal: "the renewal date has passed",
   decline_rate: "there is no recent decline-rate data",
@@ -236,13 +237,15 @@ export function TemplateDetail({
               const used = fieldsUsed.has(f.field);
               const value = context[f.field];
               return (
-                <TableRow key={f.field} className={used ? undefined : "[&>td]:opacity-70"}>
+                // Unused fields sit on a sunken wash (token colours keep AA contrast; no opacity).
+                <TableRow key={f.field} className={used ? undefined : "[&>td]:bg-sunken"}>
                   <TableCell className="h-10 py-1.5">
                     <span className="inline-flex items-center gap-2">
                       <FieldChip name={f.field} />
-                      {used ? <span className="sr-only">(used in this template)</span> : null}
                       {used ? (
-                        <span className="size-1.5 rounded-full bg-accent" aria-hidden="true" />
+                        <Badge tone="accent" size="sm">
+                          Used
+                        </Badge>
                       ) : null}
                     </span>
                   </TableCell>

@@ -13,7 +13,7 @@ import {
 } from "@/components/ui/filter-bar";
 import { Input, NativeSelect } from "@/components/ui/input";
 import { priorityLabel, taskSourceLabel } from "@/components/ui/labels";
-import { SegmentedControl } from "@/components/ui/radio-group";
+import { SegmentedLinks } from "@/components/ui/segmented-links";
 import { taskPriorities, taskSources } from "@/lib/schemas";
 import type { TaskOwnerRef } from "./helpers";
 import { type ResolvedTasksParams, type TaskScope, tasksHref } from "./params";
@@ -52,14 +52,14 @@ export function TasksFilters({
 
   return (
     <FilterBar aria-label="Task filters" className="mb-3">
-      <SegmentedControl<TaskScope>
+      <SegmentedLinks<TaskScope>
         aria-label="Task scope"
         value={params.scope}
-        onValueChange={(scope) => go({ scope, owner: "all" })}
-        options={[
-          { value: "mine", label: "Mine" },
-          { value: "team", label: "Team" },
-        ]}
+        options={(["mine", "team"] as const).map((scope) => ({
+          value: scope,
+          label: scope === "mine" ? "Mine" : "Team",
+          href: tasksHref(params, { scope, owner: "all", page: 1 }, { scope: defaultScope }),
+        }))}
         className="shrink-0"
       />
       <FilterBarSearch>

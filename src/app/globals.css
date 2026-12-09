@@ -75,8 +75,10 @@
   --accent-line: #c9d8f7;
   --ring: #2a62df;
 
-  /* Semantic status: solid (dots, bars, fills) / fg (text) / soft (tinted bg) / line (border). */
+  /* Semantic status: base (dots, bars) / solid (fills behind white text, ≥ 4.5:1) / fg (text) /
+     soft (tinted bg) / line (border). Warning fills use dark text instead. */
   --positive: #0aac23;
+  --positive-solid: #13802b;
   --positive-fg: #0d6b20;
   --positive-soft: #e9f7eb;
   --positive-line: #bfe3c6;
@@ -91,10 +93,12 @@
   --critical-solid: #d4383a;
   --critical-solid-hover: #bd2f31;
   --info: #257de0;
+  --info-solid: #1f6fd1;
   --info-fg: #1d5bb5;
   --info-soft: #ecf3fc;
   --info-line: #c6dbf5;
   --neutral: #8b8b95;
+  --neutral-solid: #62626c;
   --neutral-fg: #55555e;
   --neutral-soft: #f1f1f3;
   --neutral-line: #e2e2e7;
@@ -180,6 +184,7 @@
   --ring: #5b8ff5;
 
   --positive: #0aac23;
+  --positive-solid: #13802b;
   --positive-fg: #5cd26e;
   --positive-soft: rgb(10 172 35 / 0.14);
   --positive-line: rgb(92 210 110 / 0.28);
@@ -194,10 +199,12 @@
   --critical-solid: #d93b3d;
   --critical-solid-hover: #e5494b;
   --info: #338ced;
+  --info-solid: #1f6fd1;
   --info-fg: #7fb3ff;
   --info-soft: rgb(37 125 224 / 0.16);
   --info-line: rgb(127 179 255 / 0.3);
   --neutral: #6e6e79;
+  --neutral-solid: #5e5e68;
   --neutral-fg: #a6a6b0;
   --neutral-soft: #202025;
   --neutral-line: #303037;
@@ -299,6 +306,7 @@
   --color-ring: var(--ring);
 
   --color-positive: var(--positive);
+  --color-positive-solid: var(--positive-solid);
   --color-positive-fg: var(--positive-fg);
   --color-positive-soft: var(--positive-soft);
   --color-positive-line: var(--positive-line);
@@ -313,10 +321,12 @@
   --color-critical-solid: var(--critical-solid);
   --color-critical-solid-hover: var(--critical-solid-hover);
   --color-info: var(--info);
+  --color-info-solid: var(--info-solid);
   --color-info-fg: var(--info-fg);
   --color-info-soft: var(--info-soft);
   --color-info-line: var(--info-line);
   --color-neutral: var(--neutral);
+  --color-neutral-solid: var(--neutral-solid);
   --color-neutral-fg: var(--neutral-fg);
   --color-neutral-soft: var(--neutral-soft);
   --color-neutral-line: var(--neutral-line);

@@ -90,17 +90,39 @@ function CardMenu({
   );
 }
 
-function ColumnHeader({ id, title, items }: { id: string; title: string; items: RenewalItem[] }) {
+function ColumnHeader({
+  id,
+  title,
+  items,
+  slim = false,
+}: {
+  id: string;
+  title: string;
+  items: RenewalItem[];
+  /** Phones only: a vertical title strip for an empty column (full header from md up). */
+  slim?: boolean;
+}) {
   return (
-    <header className="flex items-baseline justify-between gap-2 px-1 pb-2.5">
-      <h2 id={id} className="flex items-center gap-1.5 font-semibold text-fg text-small">
+    <header
+      className={cn(
+        "flex items-baseline justify-between gap-2 px-1 pb-2.5",
+        slim && "max-md:flex-col max-md:items-center max-md:p-0",
+      )}
+    >
+      <h2
+        id={id}
+        className={cn(
+          "flex items-center gap-1.5 font-semibold text-fg text-small",
+          slim && "max-md:font-medium max-md:text-fg-muted max-md:[writing-mode:vertical-rl]",
+        )}
+      >
         {title}
         <span className="tabular font-normal text-fg-subtle">
           {items.length}
           <span className="sr-only"> {items.length === 1 ? "renewal" : "renewals"}</span>
         </span>
       </h2>
-      <p className="tabular text-caption text-fg-muted">
+      <p className={cn("tabular text-caption text-fg-muted", slim && "max-md:hidden")}>
         <span className="sr-only">Total ACV </span>
         {formatCurrencyCompact(sumAcv(items))}
       </p>
@@ -110,6 +132,13 @@ function ColumnHeader({ id, title, items }: { id: string; title: string; items: 
 
 const columnClass =
   "flex w-[82vw] max-w-80 shrink-0 snap-start flex-col rounded-xl border border-line-subtle bg-sunken p-2 md:w-auto md:min-w-[12.5rem] md:max-w-none md:flex-1";
+
+/**
+ * Empty stage: on phones a slim strip (like the collapsed Closed column) so the first full-width
+ * column the user sees has cards; a regular column with an empty-state note from md up.
+ */
+const emptyColumnClass =
+  "flex w-11 shrink-0 snap-start flex-col items-center rounded-xl border border-line-subtle bg-sunken py-3 md:w-auto md:min-w-[12.5rem] md:max-w-none md:flex-1 md:items-stretch md:p-2";
 
 /** Kanban by stage. Moving a card (menu) updates the renewal optimistically. */
 export function RenewalBoard({ items, showOwner }: { items: RenewalItem[]; showOwner: boolean }) {
@@ -154,11 +183,12 @@ export function RenewalBoard({ items, showOwner }: { items: RenewalItem[]; showO
             aria-labelledby={id}
             data-testid="renewal-column"
             data-stage={stage}
-            className={columnClass}
+            data-empty={list.length === 0 || undefined}
+            className={list.length === 0 ? emptyColumnClass : columnClass}
           >
-            <ColumnHeader id={id} title={stageLabel[stage]} items={list} />
+            <ColumnHeader id={id} title={stageLabel[stage]} items={list} slim={list.length === 0} />
             {list.length === 0 ? (
-              <p className="rounded-lg border border-line border-dashed px-3 py-6 text-center text-caption text-fg-subtle">
+              <p className="hidden rounded-lg border border-line border-dashed px-3 py-6 text-center text-caption text-fg-subtle md:block">
                 Nothing in {stageLabel[stage].toLowerCase()}
               </p>
             ) : (

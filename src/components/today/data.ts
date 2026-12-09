@@ -1,5 +1,5 @@
 import "server-only";
-import type { HealthScore } from "@/lib/analytics";
+import type { AlertRule, HealthScore } from "@/lib/analytics";
 import { AS_OF, addDays } from "@/lib/as-of";
 import { getRepository } from "@/lib/data";
 import {
@@ -26,8 +26,8 @@ export interface QueueEntry {
   title: string;
   partner: TaskPartnerRef | null;
   task: Pick<Task, "id" | "title" | "snoozedUntil" | "priority" | "source" | "playbookKey"> | null;
-  /** Prefill for "Create task" on alert items. */
-  suggestedTaskTitle: string | null;
+  /** Rule of an alert item; "Create task" sends it so the server builds the follow-up. */
+  alertRule: AlertRule | null;
   /** Playbook step of a renewal milestone item, e.g. "T-60". */
   stepKey: string | null;
 }
@@ -112,10 +112,13 @@ export async function getMyDayData(): Promise<MyDayData> {
   }
   const health = new Map<string, HealthScore>(summaries.map((s) => [s.partner.id, s.health]));
 
+  const alerts = mine.flatMap((s) => s.alerts);
+  const alertRule = new Map(alerts.map((a) => [a.id, a.rule]));
   const raw = buildDailyQueue({
     today: AS_OF,
     tasks: myTasks,
-    alerts: mine.flatMap((s) => s.alerts),
+    alerts,
+    alertTasks: allTasks,
     partners: summaries.map((s) => s.partner),
     renewals: portfolio.renewals,
     playbook,
@@ -128,10 +131,6 @@ export async function getMyDayData(): Promise<MyDayData> {
   for (const item of raw) {
     const partner = ref(item.partnerId);
     const task = item.taskId ? (taskById.get(item.taskId) ?? null) : null;
-    const alertTitle =
-      item.kind === "alert" && partner
-        ? `Follow up: ${displayTitle(item.title, partner.name)}`
-        : null;
     queue.push({
       item,
       group: groupFor(item, AS_OF),
@@ -147,7 +146,7 @@ export async function getMyDayData(): Promise<MyDayData> {
             playbookKey: task.playbookKey,
           }
         : null,
-      suggestedTaskTitle: alertTitle,
+      alertRule: item.alertId === null ? null : (alertRule.get(item.alertId) ?? null),
       stepKey: item.kind === "renewal_milestone" ? (item.id.split(":").at(-1) ?? null) : null,
     });
   }

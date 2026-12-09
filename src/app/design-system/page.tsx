@@ -26,10 +26,12 @@ import {
   RiskBadge,
   SeverityBadge,
   StatusBadge,
+  toneFillClass,
 } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Callout } from "@/components/ui/callout";
 import { Card, CardFooter, CardHeader, CardSection } from "@/components/ui/card";
+import { cn } from "@/components/ui/cn";
 import { DateText, RelativeDate } from "@/components/ui/date-text";
 import { Delta } from "@/components/ui/delta";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -209,7 +211,7 @@ export default function DesignSystemPage() {
             </DocBlock>
             <DocBlock
               title="Status"
-              description="Each tone has solid (dots, bars), fg (text), soft (tinted background) and line (border): e.g. bg-critical-soft text-critical-fg border-critical-line. Status colours are never reused for chart series."
+              description="Each tone has a base colour (dots, bars), solid (fills behind white text, e.g. the solid Badge: bg-positive-solid, at least 4.5:1 in both themes; warning fills take dark text), fg (text), soft (tinted background) and line (border): e.g. bg-critical-soft text-critical-fg border-critical-line. Status colours are never reused for chart series."
             >
               <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-5">
                 {STATUS_TOKENS.map((s) => (
@@ -234,7 +236,18 @@ export default function DesignSystemPage() {
                     </div>
                     <div className="px-3 py-2 font-mono text-[11px] text-fg-subtle">
                       <p>
-                        solid {s.solid[0]} · {s.solid[1]}
+                        base {s.solid[0]} · {s.solid[1]}
+                      </p>
+                      <p className="flex items-center gap-1.5">
+                        solid {s.fill[0]} · {s.fill[1]}
+                        <span
+                          className={cn(
+                            "rounded-sm px-1 font-sans font-semibold text-[10px]",
+                            toneFillClass[s.tone],
+                          )}
+                        >
+                          Aa
+                        </span>
                       </p>
                       <p>
                         fg {s.fg[0]} · {s.fg[1]}
@@ -940,10 +953,11 @@ export default function DesignSystemPage() {
           >
             <DocBlock
               title="Page header + KPI row"
-              description="PageHeader renders the page’s only h1. Actions go right on desktop and wrap under on phones."
+              description="PageHeader renders the page’s only h1 (this demo sets titleAs “p” so the style guide keeps a single h1). Actions go right on desktop and wrap under on phones."
             >
               <div className="rounded-xl border border-line border-dashed p-4 sm:p-6">
                 <PageHeader
+                  titleAs="p"
                   className="mb-5 md:mb-6"
                   breadcrumbs={[{ label: "Accounts" }, { label: "Partners" }]}
                   title="Partners"

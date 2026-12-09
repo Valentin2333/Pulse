@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { HealthScore } from "@/lib/analytics";
 import { addDays } from "@/lib/as-of";
 import type { Partner, Renewal, Task } from "@/lib/types";
+import { alertTaskTitle } from "./alert-tasks";
 import { playbookProgress } from "./playbook";
 import { acvPoints, buildDailyQueue, type QueueInput } from "./queue";
 import {
@@ -144,22 +145,34 @@ describe("buildDailyQueue", () => {
     expect((red?.score ?? 0) - (plain?.score ?? 0)).toBe(5);
   });
 
-  it("includes alerts unless an open alert task exists for the partner", () => {
+  it("includes alerts unless an open follow-up task exists for that alert", () => {
     const alerts = [makeAlert({ partnerId: PID }), makeAlert({ partnerId: PID2, severity: "med" })];
     const q = buildDailyQueue(input({ alerts }));
     expect(q.map((i) => i.id)).toEqual([`alert:${PID}:SPEND_DROP`, `alert:${PID2}:SPEND_DROP`]);
     expect(q[0]?.title).toBe("Spend down 41% · Acme Pay");
     expect(q[0]?.reason).toContain("High-severity alert");
 
-    const covered = buildDailyQueue(
-      input({ alerts, tasks: [task(1, { source: "alert", dueDate: addDays(TODAY, 5) })] }),
-    );
+    const followUp = task(1, {
+      source: "alert",
+      title: alertTaskTitle(makeAlert(), "Acme Pay"),
+      dueDate: addDays(TODAY, 5),
+    });
+    const covered = buildDailyQueue(input({ alerts, tasks: [followUp] }));
     expect(covered.map((i) => i.alertId)).toEqual([`${PID2}:SPEND_DROP`]);
 
-    const doneTask = task(1, { source: "alert", status: "done" });
+    // A teammate's follow-up covers the alert too.
+    const teammates = buildDailyQueue(input({ alerts, tasks: [], alertTasks: [followUp] }));
+    expect(teammates.map((i) => i.alertId)).toEqual([`${PID2}:SPEND_DROP`]);
+
+    // Only a follow-up for the same rule counts.
+    const otherRule = { ...followUp, title: alertTaskTitle({ rule: "DECLINE_RATE" }, "Acme Pay") };
+    expect(buildDailyQueue(input({ alerts, alertTasks: [otherRule] }))).toHaveLength(2);
+    const doneTask = { ...followUp, status: "done" as const };
     expect(buildDailyQueue(input({ alerts, tasks: [doneTask] }))).toHaveLength(2);
-    const manualTask = task(1, { source: "manual", dueDate: addDays(TODAY, 5) });
-    expect(buildDailyQueue(input({ alerts, tasks: [manualTask] }))).toHaveLength(2);
+    const manualTask = { ...followUp, source: "manual" as const };
+    expect(
+      buildDailyQueue(input({ alerts, tasks: [manualTask] })).filter((i) => i.kind === "alert"),
+    ).toHaveLength(2);
   });
 
   it("de-duplicates repeated tasks and alerts", () => {

@@ -1,12 +1,10 @@
-"use client";
-
-import { useRouter } from "next/navigation";
-import { useOptimistic, useTransition } from "react";
-import { route } from "@/components/shell/nav-config";
-import { SegmentedControl } from "@/components/ui/radio-group";
+import { SegmentedLinks } from "@/components/ui/segmented-links";
 import type { Scope } from "./url";
 
-/** My book / All accounts. Hrefs are built on the server so the URL stays the single source of truth. */
+/**
+ * My book / All accounts as links (work before hydration, shareable). Hrefs are built on the
+ * server so the URL stays the single source of truth.
+ */
 export function ScopeToggle({
   value,
   hrefs,
@@ -20,22 +18,13 @@ export function ScopeToggle({
   mineLabel?: string;
   allLabel?: string;
 }) {
-  const router = useRouter();
-  const [, startTransition] = useTransition();
-  const [optimistic, setOptimistic] = useOptimistic(value);
   return (
-    <SegmentedControl<Scope>
+    <SegmentedLinks<Scope>
       aria-label="Scope"
-      value={optimistic}
-      onValueChange={(next) =>
-        startTransition(() => {
-          setOptimistic(next);
-          router.push(route(hrefs[next]), { scroll: false });
-        })
-      }
+      value={value}
       options={[
-        { value: "mine", label: mineLabel, count: counts?.mine },
-        { value: "all", label: allLabel, count: counts?.all },
+        { value: "mine", label: mineLabel, count: counts?.mine, href: hrefs.mine },
+        { value: "all", label: allLabel, count: counts?.all, href: hrefs.all },
       ]}
     />
   );

@@ -1,4 +1,5 @@
 import "server-only";
+import { unstable_rethrow } from "next/navigation";
 import { AS_OF } from "@/lib/as-of";
 import { getRepository } from "@/lib/data";
 import { getPortfolio } from "@/lib/portfolio";
@@ -76,6 +77,9 @@ export async function getShellData(): Promise<ShellData | null> {
       alertCount: mine.reduce((sum, s) => sum + s.alerts.length, 0),
     };
   } catch (error) {
+    // Let Next.js control flow through (dynamic-usage bailouts during prerender, redirects,
+    // notFound); only real data-layer failures are logged.
+    unstable_rethrow(error);
     console.error("[shell] data layer unavailable, rendering shell without data", error);
     return null;
   }

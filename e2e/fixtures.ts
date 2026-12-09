@@ -159,11 +159,12 @@ export async function shellControls(page: Page, isMobile: boolean): Promise<Loca
 /** Switches persona through the UI and waits for the confirmation toast. */
 export async function switchPersona(page: Page, name: string, isMobile: boolean): Promise<void> {
   const scope = await shellControls(page, isMobile);
-  await (
-    await hydrated(scope.getByRole("button", { name: /^Acting as .*Switch persona$/ }))
-  ).click();
+  await (await hydrated(scope.getByRole("button", { name: /, switch persona$/ }))).click();
   await page.getByRole("menuitem", { name: new RegExp(name) }).click();
   await expect(toasts(page).filter({ hasText: `You are now ${name}` })).toBeVisible();
+  // While the menu animates out it hides the rest of the page (incl. the "More" sheet) from the
+  // accessibility tree; wait for it so closeMore sees the sheet.
+  await expect(page.getByRole("menu")).toHaveCount(0);
   await closeMore(page, isMobile);
 }
 

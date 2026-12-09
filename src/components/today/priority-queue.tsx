@@ -97,15 +97,14 @@ export function PriorityQueue({ entries }: { entries: QueueEntry[] }) {
   );
 
   const createFromAlert = (entry: QueueEntry) => {
-    if (entry.partner === null) return;
-    const partnerId = entry.partner.id;
-    const title = entry.suggestedTaskTitle ?? `Follow up: ${entry.title}`;
+    if (entry.partner === null || entry.alertRule === null) return;
+    const input = { partnerId: entry.partner.id, rule: entry.alertRule };
     startTransition(async () => {
       markHandled(entry.item.id);
-      const result = await createTaskFromAlert({ partnerId, title, dueDate: AS_OF });
+      const result = await createTaskFromAlert(input);
       if (result.ok) {
-        toast.success("Follow-up task created", {
-          description: `${result.data.title} · due today, high priority`,
+        toast.success(result.message ?? "Follow-up task created", {
+          description: `${result.data.title} · due ${weekdayShort(result.data.dueDate)}`,
         });
       } else {
         toast.error("Could not create the task", { description: result.error });
@@ -281,47 +280,48 @@ function QueueRow({
         </span>
         <div className="min-w-0 flex-1">
           <p className="text-pretty font-medium text-body text-fg">{entry.title}</p>
-          <div
-            className="mt-1 flex flex-wrap items-center gap-x-1.5 gap-y-1 text-caption text-fg-subtle"
+          {/* Separators trail each part, so a wrapped line never starts with a dot. */}
+          <ul
+            className="mt-1 flex flex-wrap items-center gap-x-1.5 gap-y-1 text-caption text-fg-subtle [&>li:not(:last-child)]:after:ml-1.5 [&>li:not(:last-child)]:after:content-['·'_/_'']"
             data-testid="queue-reason"
           >
-            {partner ? (
-              <>
-                <Link
-                  href={route(`/partners/${partner.id}`)}
-                  className="focus-ring max-w-48 truncate rounded-sm font-medium text-fg-muted text-small underline-offset-2 hover:text-fg hover:underline"
-                >
-                  {partner.name}
-                </Link>
-                <PartnerHealthBadge
-                  status={partner.status}
-                  score={partner.score}
-                  band={partner.band}
-                  size="sm"
-                />
-              </>
-            ) : (
-              <span className="text-fg-muted text-small">Internal</span>
-            )}
-            {task ? <SourceBadge task={task} /> : null}
+            <li className="flex min-w-0 flex-wrap items-center gap-1.5">
+              {partner ? (
+                <>
+                  <Link
+                    href={route(`/partners/${partner.id}`)}
+                    className="focus-ring max-w-48 truncate rounded-sm font-medium text-fg-muted text-small underline-offset-2 hover:text-fg hover:underline"
+                  >
+                    {partner.name}
+                  </Link>
+                  <PartnerHealthBadge
+                    status={partner.status}
+                    score={partner.score}
+                    band={partner.band}
+                    size="sm"
+                  />
+                </>
+              ) : (
+                <span className="text-fg-muted text-small">Internal</span>
+              )}
+              {task ? <SourceBadge task={task} /> : null}
+            </li>
             {task && item.dueDate ? (
-              <span className="whitespace-nowrap">
-                <span aria-hidden="true">· </span>
+              <li className="whitespace-nowrap">
                 <RelativeDate
                   value={item.dueDate}
                   due
                   highlightOverdue
                   className={cn(item.dueDate === AS_OF && "font-medium text-warning-fg")}
                 />
-              </span>
+              </li>
             ) : null}
             {reason.map((part) => (
-              <span key={part} className="whitespace-nowrap">
-                <span aria-hidden="true">· </span>
+              <li key={part} className="whitespace-nowrap">
                 {part}
-              </span>
+              </li>
             ))}
-          </div>
+          </ul>
         </div>
       </div>
       <div className="flex shrink-0 items-center gap-1.5 pl-10 sm:pl-0">
@@ -332,9 +332,8 @@ function QueueRow({
               leadingIcon={<Check />}
               onClick={onComplete}
               data-testid="queue-complete"
-              aria-label={`Complete “${entry.title}”`}
             >
-              Done
+              Done<span className="sr-only">: {entry.title}</span>
             </Button>
             <SnoozeMenu
               onSnooze={onSnooze}
