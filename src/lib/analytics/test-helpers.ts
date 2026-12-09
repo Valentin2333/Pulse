@@ -6,6 +6,7 @@ import type { HealthBand, HealthScore } from "./types";
 
 export const ASOF = "2026-11-30";
 export const PID = "00000000-0000-4000-8000-000000000001";
+export const OWNER_ID = "00000000-0000-4000-8000-0000000000a1";
 
 export function makePartner(overrides: Partial<Partner> = {}): Partner {
   return {
@@ -18,7 +19,8 @@ export function makePartner(overrides: Partial<Partner> = {}): Partner {
     contractStart: "2024-01-01",
     renewalDate: "2027-06-30",
     annualContractValue: 250_000,
-    accountManager: "Alex Morgan",
+    tier: "core",
+    ownerId: OWNER_ID,
     status: "live",
     physicalCardsEnabled: true,
     ...overrides,
@@ -79,8 +81,10 @@ export function makeNote(overrides: Partial<Note> = {}): Note {
     partnerId: PID,
     createdAt: "2026-11-20T10:00:00.000Z",
     type: "call",
+    subject: null,
     body: "Weekly sync",
     authorId: null,
+    contactId: null,
     ...overrides,
   };
 }
