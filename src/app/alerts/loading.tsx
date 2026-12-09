@@ -1,5 +1,5 @@
-import { ListSkeleton } from "@/components/ui/skeletons";
+import { AlertsSkeleton } from "@/components/portfolio/skeletons";
 
 export default function Loading() {
-  return <ListSkeleton label="Loading alerts" />;
+  return <AlertsSkeleton />;
 }

@@ -1,5 +1,5 @@
-import { ListSkeleton } from "@/components/ui/skeletons";
+import { RenewalsSkeleton } from "@/components/portfolio/skeletons";
 
 export default function Loading() {
-  return <ListSkeleton label="Loading renewals" columns />;
+  return <RenewalsSkeleton />;
 }

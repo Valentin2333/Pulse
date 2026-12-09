@@ -15,8 +15,8 @@ export interface DailyPoint {
   /** 7-day trailing average of spend; null for the first 6 days. */
   spend7: number | null;
   activeCards: number;
-  /** 7-day trailing, transaction-weighted decline rate (fraction). */
-  decline7: number;
+  /** 7-day trailing, transaction-weighted decline rate (fraction); null with no transactions. */
+  decline7: number | null;
 }
 
 export type MonthlyFunding = { month: string } & Record<FundingAsset, number>;
@@ -66,7 +66,7 @@ export function buildChartData(metrics: DailyMetric[], asOf: string): ChartData 
       spend: m.cardSpendUsd,
       spend7,
       activeCards: m.activeCards,
-      decline7: weightedDecline(slice),
+      decline7: slice.some((d) => d.transactions > 0) ? weightedDecline(slice) : null,
     };
   });
 
@@ -106,7 +106,7 @@ export function buildChartData(metrics: DailyMetric[], asOf: string): ChartData 
   const first = window[0];
   const last = window.at(-1);
   const declineLast = weightedDecline(last30);
-  const daysOver = daily.filter((d) => d.decline7 > 0.05).length;
+  const daysOver = daily.filter((d) => (d.decline7 ?? 0) > 0.05).length;
   const fundingTotals = ASSETS.map((a) => ({
     asset: a,
     total: monthly.reduce((s, m) => s + m.funding[a], 0),

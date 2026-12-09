@@ -1,5 +1,5 @@
-import { PortfolioSkeleton } from "@/components/ui/skeletons";
+import { PortfolioListSkeleton } from "@/components/portfolio/skeletons";
 
 export default function Loading() {
-  return <PortfolioSkeleton />;
+  return <PortfolioListSkeleton />;
 }

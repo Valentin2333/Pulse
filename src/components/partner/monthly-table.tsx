@@ -1,20 +1,20 @@
-import { Table2 } from "lucide-react";
 import { formatCurrencyCompact, formatMonthYear, formatNumber, formatPercent } from "@/lib/format";
 import type { MonthlyRow } from "./chart-data";
 
 /** Table view of the charts: every value is reachable without hovering. */
 export function MonthlyTable({ rows }: { rows: MonthlyRow[] }) {
   return (
-    <details className="group rounded-xl border border-line bg-surface shadow-card">
-      <summary className="flex cursor-pointer list-none items-center gap-2 px-4 py-3 font-medium text-fg-muted text-sm transition-colors hover:text-fg sm:px-5 [&::-webkit-details-marker]:hidden">
-        <Table2 className="size-4 text-fg-subtle" aria-hidden="true" />
-        <span className="group-open:hidden">Show chart data as a table</span>
-        <span className="hidden group-open:inline">Hide data table</span>
-      </summary>
-      <div className="overflow-x-auto border-line border-t">
-        <table className="w-full min-w-[40rem] text-sm">
-          <caption className="sr-only">Monthly totals for the last 12 months</caption>
-          <thead className="bg-surface-2/60 text-fg-subtle text-xs">
+    <div
+      className="overflow-hidden rounded-xl border border-line bg-surface shadow-xs"
+      data-testid="chart-table"
+    >
+      <div className="overflow-x-auto">
+        <table className="w-full min-w-[40rem] text-body">
+          <caption className="sr-only">
+            Monthly card spend, active cards, decline rate and stablecoin funding for the last 12
+            months
+          </caption>
+          <thead className="bg-sunken/60 text-fg-subtle text-caption">
             <tr>
               <th scope="col" className="h-9 px-4 text-left font-medium sm:pl-5">
                 Month
@@ -48,7 +48,7 @@ export function MonthlyTable({ rows }: { rows: MonthlyRow[] }) {
                 <td className="px-3 text-right">{formatCurrencyCompact(r.spend)}</td>
                 <td className="px-3 text-right">{formatNumber(r.avgActiveCards)}</td>
                 <td
-                  className={`px-3 text-right ${r.declineRate > 0.05 ? "font-medium text-crit-fg" : ""}`}
+                  className={`px-3 text-right ${r.declineRate > 0.05 ? "font-medium text-critical-fg" : ""}`}
                 >
                   {formatPercent(r.declineRate)}
                 </td>
@@ -60,6 +60,6 @@ export function MonthlyTable({ rows }: { rows: MonthlyRow[] }) {
           </tbody>
         </table>
       </div>
-    </details>
+    </div>
   );
 }

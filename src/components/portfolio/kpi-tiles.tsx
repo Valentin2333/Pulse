@@ -1,116 +1,109 @@
-import { CreditCard, Gauge, Repeat, ShieldAlert } from "lucide-react";
-import type { ReactNode } from "react";
+import { Briefcase, CreditCard, Repeat, ShieldAlert, Wallet } from "lucide-react";
+import { route } from "@/components/shell/nav-config";
 import { Delta } from "@/components/ui/delta";
+import { StatTile } from "@/components/ui/stat-tile";
+import type { PartnerRetention } from "@/lib/analytics/types";
 import { formatCurrencyCompact, formatNumberCompact, formatPercent } from "@/lib/format";
-import type { PortfolioKpis } from "@/lib/portfolio";
+import type { PartnerSummary } from "@/lib/portfolio";
 
 function change(current: number, previous: number): number {
   return previous === 0 ? 0 : (current - previous) / previous;
 }
 
-function KpiTile({
-  testId,
-  label,
-  icon,
-  value,
-  footer,
-}: {
-  testId: string;
-  label: string;
-  icon: ReactNode;
-  value: ReactNode;
-  footer: ReactNode;
-}) {
-  return (
-    <li
-      data-testid={testId}
-      className="flex min-w-0 flex-col rounded-xl border border-line bg-surface p-4 shadow-card sm:p-5"
-    >
-      <div className="flex items-center justify-between gap-2">
-        <h2 className="truncate font-medium text-fg-muted text-xs sm:text-[13px]">{label}</h2>
-        <span className="hidden text-fg-subtle sm:block" aria-hidden="true">
-          {icon}
-        </span>
-      </div>
-      <p className="mt-2 font-semibold text-2xl text-fg tracking-tight sm:mt-3 sm:text-[28px] sm:leading-9">
-        {value}
-      </p>
-      <div className="mt-1.5 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-fg-subtle text-xs">
-        {footer}
-      </div>
-    </li>
-  );
+/** NRR / GRR over the partners in scope (same formula as the portfolio-wide summary). */
+export function scopedRetention(retention: (PartnerRetention | undefined)[]) {
+  let start = 0;
+  let expansion = 0;
+  let contraction = 0;
+  let churn = 0;
+  for (const r of retention) {
+    if (r === undefined || r.nrr === null) continue;
+    start += r.startRevenue;
+    expansion += r.expansion;
+    contraction += r.contraction;
+    churn += r.churn;
+  }
+  return {
+    nrr: start === 0 ? null : (start + expansion - contraction - churn) / start,
+    grr: start === 0 ? null : (start - contraction - churn) / start,
+  };
 }
 
-export function KpiTiles({ kpis, livePartners }: { kpis: PortfolioKpis; livePartners: number }) {
-  const iconClass = "size-4";
+/**
+ * KPI row for the partners in scope. `summaries` includes churned partners (they count toward
+ * retention); spend, cards and ACV use live accounts only.
+ */
+export function KpiTiles({
+  summaries,
+  attentionHref,
+}: {
+  summaries: PartnerSummary[];
+  attentionHref: string;
+}) {
+  const live = summaries.filter((s) => s.partner.status !== "churned");
+  const sum = (values: number[]) => values.reduce((a, b) => a + b, 0);
+  const spend = sum(live.map((s) => s.spend.last30));
+  const spendPrev = sum(live.map((s) => s.spend.previous30));
+  const cards = sum(live.map((s) => s.activeCards.last30));
+  const cardsPrev = sum(live.map((s) => s.activeCards.previous30));
+  const acv = sum(live.map((s) => s.partner.annualContractValue));
+  const attention = live.filter((s) => s.health.band === "red" || s.risk === "high");
+  const attentionAcv = sum(attention.map((s) => s.partner.annualContractValue));
+  const { nrr, grr } = scopedRetention(summaries.map((s) => s.retention));
+
   return (
-    <ul aria-label="Portfolio KPIs" className="grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-4">
-      <KpiTile
-        testId="kpi-spend"
+    <section
+      aria-label="Key metrics"
+      className="grid grid-cols-2 gap-3 md:grid-cols-6 xl:grid-cols-5 xl:gap-4"
+    >
+      <StatTile
+        data-testid="kpi-spend"
+        className="md:col-span-2 xl:col-span-1"
         label="Card spend · 30d"
-        icon={<CreditCard className={iconClass} />}
-        value={formatCurrencyCompact(kpis.totalSpend30d)}
-        footer={
-          <>
-            <Delta
-              value={change(kpis.totalSpend30d, kpis.totalSpendPrev30d)}
-              label="vs previous 30 days"
-            />
-            <span aria-hidden="true">vs prev. 30d</span>
-          </>
-        }
+        icon={<CreditCard />}
+        value={formatCurrencyCompact(spend)}
+        delta={<Delta value={change(spend, spendPrev)} size="xs" label="vs previous 30 days" />}
+        hint="vs prev. 30d"
       />
-      <KpiTile
-        testId="kpi-active-cards"
+      <StatTile
+        data-testid="kpi-cards"
+        className="md:col-span-2 xl:col-span-1"
         label="Active cards"
-        icon={<Gauge className={iconClass} />}
-        value={formatNumberCompact(kpis.activeCards)}
-        footer={
-          <>
-            <Delta
-              value={change(kpis.activeCards, kpis.activeCardsPrev)}
-              label="vs previous 30 days"
-            />
-            <span aria-hidden="true">30d avg</span>
-          </>
-        }
+        icon={<Wallet />}
+        value={formatNumberCompact(cards)}
+        delta={<Delta value={change(cards, cardsPrev)} size="xs" label="vs previous 30 days" />}
+        hint="30d avg vs prev."
       />
-      <KpiTile
-        testId="kpi-nrr"
-        label="Net revenue retention"
-        icon={<Repeat className={iconClass} />}
-        value={formatPercent(kpis.retention.nrr)}
-        footer={
-          <>
-            <span className="tabular font-medium text-fg-muted">
-              GRR {formatPercent(kpis.retention.grr)}
-            </span>
-            <span>· trailing 12m</span>
-          </>
-        }
+      <StatTile
+        data-testid="kpi-retention"
+        className="md:col-span-2 xl:col-span-1"
+        label="Net retention"
+        icon={<Repeat />}
+        value={nrr === null ? "–" : formatPercent(nrr, 0)}
+        hint={grr === null ? "No prior-year cohort" : `GRR ${formatPercent(grr, 0)} · 12 months`}
       />
-      <KpiTile
-        testId="kpi-at-risk"
+      <StatTile
+        data-testid="kpi-acv"
+        className="md:col-span-3 xl:col-span-1"
+        label="Book ACV"
+        icon={<Briefcase />}
+        value={formatCurrencyCompact(acv)}
+        hint={`${live.length} live ${live.length === 1 ? "account" : "accounts"}`}
+      />
+      <StatTile
+        data-testid="kpi-attention"
         label="Needs attention"
-        icon={<ShieldAlert className={iconClass} />}
-        value={
-          <>
-            {kpis.partnersAtRisk}
-            <span className="ml-1 font-normal text-base text-fg-subtle">/ {livePartners}</span>
-          </>
+        icon={<ShieldAlert />}
+        value={attention.length}
+        unit={`/ ${live.length}`}
+        hint={
+          attention.length === 0
+            ? "No red or high-risk accounts"
+            : `${formatCurrencyCompact(attentionAcv)} ACV · red or high risk`
         }
-        footer={
-          <span>
-            <span
-              className={`tabular font-medium ${kpis.activeAlerts > 0 ? "text-crit-fg" : "text-fg-muted"}`}
-            >
-              {kpis.activeAlerts}
-            </span>{" "}
-            active {kpis.activeAlerts === 1 ? "alert" : "alerts"} · red health or high risk
-          </span>
-        }
+        href={route(attentionHref)}
+        className="col-span-2 md:col-span-3 xl:col-span-1"
       />
-    </ul>
+    </section>
   );
 }

@@ -62,6 +62,11 @@ function renewalPhrase(renewal: Renewal | null, renewalDate: string, acv: number
 }
 
 /** One-page account / QBR brief built only from the account's data. */
+/** Drops trailing full stops so quoted text can end a sentence of its own. */
+function sentence(text: string): string {
+  return text.trim().replace(/\.+$/, "");
+}
+
 export function buildAccountBrief(input: BriefInput): AccountBrief {
   const { detail, contacts, renewal, tasks, today } = input;
   const { summary, escalations } = detail;
@@ -144,7 +149,7 @@ export function buildAccountBrief(input: BriefInput): AccountBrief {
       (b.resolvedAt ?? "").localeCompare(a.resolvedAt ?? ""),
     )[0];
     highlights.push(
-      `Resolved ${resolved.length === 1 ? "1 escalation" : `${resolved.length} escalations`} in the last 90 days${latest ? `, most recently "${latest.summary}"` : ""}.`,
+      `Resolved ${resolved.length === 1 ? "1 escalation" : `${resolved.length} escalations`} in the last 90 days${latest ? `, most recently "${sentence(latest.summary)}"` : ""}.`,
     );
   }
   const positive = contacts.filter((c) => c.sentiment === "positive");
@@ -166,7 +171,7 @@ export function buildAccountBrief(input: BriefInput): AccountBrief {
     .sort((a, b) => b.openedAt.localeCompare(a.openedAt));
   for (const e of openEscalations) {
     risks.push(
-      `Open ${e.severity === "med" ? "medium" : e.severity}-severity ${e.team} escalation since ${formatDate(e.openedAt)}: ${e.summary}.`,
+      `Open ${e.severity === "med" ? "medium" : e.severity}-severity ${e.team} escalation since ${formatDate(e.openedAt)}: ${sentence(e.summary)}.`,
     );
   }
   const gaps = stakeholderGaps(contacts, today, partner.tier).filter((g) => g.severity !== "low");
@@ -192,7 +197,7 @@ export function buildAccountBrief(input: BriefInput): AccountBrief {
   ];
   const latestEscalation = openEscalations[0];
   if (latestEscalation !== undefined) {
-    agenda.push(`Agree a resolution date and owner for: ${latestEscalation.summary}.`);
+    agenda.push(`Agree a resolution date and owner for: ${sentence(latestEscalation.summary)}.`);
   }
   if (alerts.some((a) => a.rule === "SPEND_DROP")) {
     agenda.push(

@@ -28,7 +28,7 @@ import {
 import type { FundingAsset } from "@/lib/types";
 import type { ChartData } from "./chart-data";
 
-const AXIS_TICK = { fill: "var(--fg-subtle)", fontSize: 11 };
+const AXIS_TICK = { fill: "var(--chart-text)", fontSize: 11 };
 const GRID = "var(--chart-grid)";
 const ASSETS: { key: FundingAsset; color: string }[] = [
   { key: "USDC", color: "var(--series-1)" },
@@ -46,7 +46,7 @@ interface TooltipRow {
 
 function TooltipCard({ title, rows }: { title: string; rows: TooltipRow[] }) {
   return (
-    <div className="min-w-40 rounded-lg border border-line bg-surface px-3 py-2 text-xs shadow-pop">
+    <div className="min-w-40 rounded-lg border border-line bg-overlay px-3 py-2 text-caption shadow-lg">
       <p className="mb-1.5 font-medium text-fg">{title}</p>
       <ul className="flex flex-col gap-1">
         {rows.map((row) => (
@@ -121,17 +121,19 @@ function ChartCard({
   return (
     <figure
       data-testid={testId}
-      className="flex min-w-0 flex-col rounded-xl border border-line bg-surface p-4 shadow-card sm:p-5"
+      className="flex min-w-0 flex-col rounded-xl border border-line bg-surface p-4 shadow-xs sm:p-5"
     >
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
-          <h3 className="font-semibold text-fg text-sm tracking-tight">{title}</h3>
-          <p className="mt-0.5 text-fg-subtle text-xs">{subtitle}</p>
+          <h3 className="text-fg text-h3">{title}</h3>
+          <p className="mt-0.5 text-fg-subtle text-caption">{subtitle}</p>
         </div>
         {headline ? <div className="shrink-0 text-right">{headline}</div> : null}
       </div>
       {legend ? (
-        <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-fg-muted text-xs">{legend}</div>
+        <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-fg-muted text-caption">
+          {legend}
+        </div>
       ) : null}
       <div role="img" aria-label={summary} className="mt-3 h-48 w-full sm:h-52">
         {children}
@@ -152,9 +154,14 @@ function Headline({
 }) {
   return (
     <>
-      <p className="font-semibold text-fg text-sm">{value}</p>
+      <p className="font-semibold text-fg text-body">{value}</p>
       {change !== undefined ? (
-        <Delta value={change} upIsGood={upIsGood} className="text-xs" label="vs previous 30 days" />
+        <Delta
+          value={change}
+          upIsGood={upIsGood}
+          className="text-caption"
+          label="vs previous 30 days"
+        />
       ) : null}
     </>
   );
@@ -186,8 +193,8 @@ export function PartnerCharts({ data }: { data: ChartData }) {
       30,
       30,
     ) / 30;
-  const lastDecline = daily.at(-1)?.decline7 ?? 0;
-  const maxDecline = daily.reduce((m, d) => Math.max(m, d.decline7), 0);
+  const lastDecline = daily.at(-1)?.decline7 ?? null;
+  const maxDecline = daily.reduce((m, d) => Math.max(m, d.decline7 ?? 0), 0);
   // Even 2-point steps up to at least 8%, so the 5% threshold always sits inside the plot.
   const declineMax = Math.max(0.08, Math.ceil((maxDecline * 1.1) / 0.02) * 0.02);
   const declineTicks = Array.from(
@@ -359,10 +366,16 @@ export function PartnerCharts({ data }: { data: ChartData }) {
         subtitle="7-day rolling, transaction-weighted"
         summary={summaries.decline}
         headline={
-          <p className={`font-semibold text-sm ${lastDecline > 0.05 ? "text-crit-fg" : "text-fg"}`}>
-            {formatPercent(lastDecline)}
-            <span className="block font-normal text-fg-subtle text-xs">
-              {lastDecline > 0.05 ? "above threshold" : "latest"}
+          <p
+            className={`font-semibold text-body ${(lastDecline ?? 0) > 0.05 ? "text-critical-fg" : "text-fg"}`}
+          >
+            {lastDecline === null ? "–" : formatPercent(lastDecline)}
+            <span className="block font-normal text-fg-subtle text-caption">
+              {lastDecline === null
+                ? "no transactions"
+                : lastDecline > 0.05
+                  ? "above threshold"
+                  : "latest"}
             </span>
           </p>
         }
@@ -391,10 +404,10 @@ export function PartnerCharts({ data }: { data: ChartData }) {
                     rows={[
                       {
                         label: "Decline rate",
-                        value: formatPercent(p.decline7),
+                        value: p.decline7 === null ? "No transactions" : formatPercent(p.decline7),
                         color: "var(--series-1)",
                       },
-                      { label: "Threshold", value: "5.0%", color: "var(--crit)" },
+                      { label: "Threshold", value: "5.0%", color: "var(--critical)" },
                     ]}
                   />
                 );
@@ -402,7 +415,7 @@ export function PartnerCharts({ data }: { data: ChartData }) {
             />
             <ReferenceLine
               y={0.05}
-              stroke="var(--crit)"
+              stroke="var(--critical)"
               strokeDasharray="4 4"
               strokeWidth={1.25}
               label={{
@@ -432,9 +445,9 @@ export function PartnerCharts({ data }: { data: ChartData }) {
         subtitle="Monthly, by asset"
         summary={summaries.funding}
         headline={
-          <p className="font-semibold text-fg text-sm">
+          <p className="font-semibold text-fg text-body">
             {formatCurrencyCompact(fundingLastTotal)}
-            <span className="block font-normal text-fg-subtle text-xs">
+            <span className="block font-normal text-fg-subtle text-caption">
               {fundingLast ? formatMonthYear(fundingLast.month) : ""}
             </span>
           </p>
@@ -491,7 +504,7 @@ export function PartnerCharts({ data }: { data: ChartData }) {
                 stackId="funding"
                 fill={a.color}
                 stroke="var(--surface)"
-                strokeWidth={1}
+                strokeWidth={2}
                 maxBarSize={24}
                 radius={a.key === topAsset ? [4, 4, 0, 0] : 0}
                 isAnimationActive={false}
