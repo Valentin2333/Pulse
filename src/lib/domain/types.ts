@@ -175,7 +175,7 @@ export interface IcsEvent {
   title: string;
   description?: string;
   url?: string;
-  /** Adds a display alarm this many minutes before start. */
+  /** Adds a display alarm this many minutes before start (negative = after start). */
   alarmMinutesBefore?: number;
 }
 

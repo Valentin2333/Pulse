@@ -75,12 +75,15 @@ function eventLines(event: IcsEvent, dtstamp: string): string[] {
   lines.push(`SUMMARY:${escapeIcsText(event.title)}`);
   if (event.description) lines.push(`DESCRIPTION:${escapeIcsText(event.description)}`);
   if (event.url) lines.push(`URL:${event.url}`);
-  if (event.alarmMinutesBefore !== undefined && event.alarmMinutesBefore >= 0) {
+  if (event.alarmMinutesBefore !== undefined) {
+    const minutes = Math.round(event.alarmMinutesBefore);
+    // Negative = after start, e.g. a 09:00 reminder on an all-day task.
+    const trigger = minutes >= 0 ? `-PT${minutes}M` : `PT${-minutes}M`;
     lines.push(
       "BEGIN:VALARM",
       "ACTION:DISPLAY",
       `DESCRIPTION:${escapeIcsText(event.title)}`,
-      `TRIGGER:-PT${Math.round(event.alarmMinutesBefore)}M`,
+      `TRIGGER:${trigger}`,
       "END:VALARM",
     );
   }

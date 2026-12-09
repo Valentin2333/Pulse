@@ -134,3 +134,14 @@ describe("buildIcs", () => {
     );
   });
 });
+
+describe("buildIcs alarms after start", () => {
+  it("uses a positive trigger for reminders later on an all-day event", () => {
+    const ics = buildIcs(
+      "Cal",
+      [{ uid: "u", start: "2026-12-01", title: "T", alarmMinutesBefore: -540 }],
+      STAMP,
+    );
+    expect(ics).toContain("TRIGGER:PT540M");
+  });
+});
