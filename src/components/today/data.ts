@@ -26,8 +26,10 @@ export interface QueueEntry {
   title: string;
   partner: TaskPartnerRef | null;
   task: Pick<Task, "id" | "title" | "snoozedUntil" | "priority" | "source" | "playbookKey"> | null;
-  /** Prefill for "Create task" on alert / milestone items. */
+  /** Prefill for "Create task" on alert items. */
   suggestedTaskTitle: string | null;
+  /** Playbook step of a renewal milestone item, e.g. "T-60". */
+  stepKey: string | null;
 }
 
 export type AgendaKind = "task" | "renewal" | "milestone";
@@ -120,17 +122,10 @@ export async function getMyDayData(): Promise<MyDayData> {
     health,
   });
 
-  // A milestone counts as covered once an open task with its prefilled title exists
-  // (manual tasks can't carry a playbookKey yet).
-  const openTitles = new Set(
-    allTasks.filter((t) => t.status === "open").map((t) => `${t.partnerId}|${t.title}`),
-  );
   const taskById = new Map(myTasks.map((t) => [t.id, t]));
 
   const queue: QueueEntry[] = [];
   for (const item of raw) {
-    if (item.kind === "renewal_milestone" && openTitles.has(`${item.partnerId}|${item.title}`))
-      continue;
     const partner = ref(item.partnerId);
     const task = item.taskId ? (taskById.get(item.taskId) ?? null) : null;
     const alertTitle =
@@ -152,8 +147,8 @@ export async function getMyDayData(): Promise<MyDayData> {
             playbookKey: task.playbookKey,
           }
         : null,
-      suggestedTaskTitle:
-        item.kind === "renewal_milestone" ? item.title : item.kind === "alert" ? alertTitle : null,
+      suggestedTaskTitle: alertTitle,
+      stepKey: item.kind === "renewal_milestone" ? (item.id.split(":").at(-1) ?? null) : null,
     });
   }
 

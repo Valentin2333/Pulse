@@ -27,9 +27,10 @@ import { EmptyState } from "@/components/ui/empty-state";
 import type { CanonicalTone } from "@/components/ui/labels";
 import { toast } from "@/components/ui/toast";
 import { Tooltip } from "@/components/ui/tooltip";
-import { createTaskFromAlert } from "@/lib/actions/tasks";
+import { createPlaybookTask, createTaskFromAlert } from "@/lib/actions/tasks";
 import { AS_OF } from "@/lib/as-of";
 import type { QueueItemKind } from "@/lib/domain/types";
+import { weekdayShort } from "../tasks/helpers";
 import { SnoozeMenu, SourceBadge } from "../tasks/task-bits";
 import { useTaskMutations } from "../tasks/use-task-mutations";
 import type { QueueEntry, QueueGroup } from "./data";
@@ -105,6 +106,22 @@ export function PriorityQueue({ entries }: { entries: QueueEntry[] }) {
       if (result.ok) {
         toast.success("Follow-up task created", {
           description: `${result.data.title} · due today, high priority`,
+        });
+      } else {
+        toast.error("Could not create the task", { description: result.error });
+      }
+    });
+  };
+
+  const createFromMilestone = (entry: QueueEntry) => {
+    if (entry.partner === null || entry.stepKey === null) return;
+    const input = { partnerId: entry.partner.id, stepKey: entry.stepKey };
+    startTransition(async () => {
+      markHandled(entry.item.id);
+      const result = await createPlaybookTask(input);
+      if (result.ok) {
+        toast.success("Playbook task created", {
+          description: `${result.data.title} · due ${weekdayShort(result.data.dueDate)}`,
         });
       } else {
         toast.error("Could not create the task", { description: result.error });
@@ -200,15 +217,8 @@ export function PriorityQueue({ entries }: { entries: QueueEntry[] }) {
                       }}
                       onCreateTask={() => {
                         if (entry.item.kind === "alert") createFromAlert(entry);
-                        else
-                          shell?.openNewTask({
-                            partnerId: entry.partner?.id ?? null,
-                            title: entry.suggestedTaskTitle ?? entry.title,
-                            dueDate:
-                              entry.item.dueDate !== null && entry.item.dueDate > AS_OF
-                                ? entry.item.dueDate
-                                : AS_OF,
-                          });
+                        else if (entry.stepKey !== null) createFromMilestone(entry);
+                        else shell?.openNewTask({ partnerId: entry.partner?.id ?? null });
                       }}
                     />
                   ))}
