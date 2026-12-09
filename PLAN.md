@@ -85,7 +85,7 @@ Senior AMs at a global card-issuing platform don't lack data. They lack a **syst
 | Step | Status |
 |---|---|
 | v1 dashboard | ✅ shipped |
-| Phase 0 foundations | 🔄 |
-| Phase 1 data/backend, domain logic, design system | ⏳ |
-| Phase 2 features | ⏳ |
+| Phase 0 foundations | ✅ committed (schemas, repository v2, actions, migration 0002, domain contracts) |
+| Phase 1 data/backend, domain logic, design system | ✅ committed (266 tests) |
+| Phase 2 features | 🔄 4 agents running (My Day & tasks, Account 360, Portfolio & pipeline, Data hub & templates) |
 | Phase 3 QA, README | ⏳ |
