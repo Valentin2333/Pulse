@@ -1,8 +1,9 @@
 "use server";
 
 import { z } from "zod";
-import { nowIso } from "@/lib/as-of";
+import { AS_OF, addDays, nowIso } from "@/lib/as-of";
 import { getRepository } from "@/lib/data";
+import { playbookKey, RENEWAL_PLAYBOOK } from "@/lib/domain/playbook";
 import { NewTaskSchema, TaskPatchSchema } from "@/lib/schemas";
 import type { Task } from "@/lib/types";
 import { requireWriter } from "./guard";
@@ -96,4 +97,43 @@ export async function snoozeTask(input: unknown): Promise<ActionResult<Task>> {
 /** Timestamp helper re-exported for client forms that need "now" in demo time. */
 export async function demoNow(): Promise<string> {
   return nowIso();
+}
+
+const PlaybookTaskInput = z.object({
+  partnerId: z.uuid(),
+  stepKey: z.enum(["T-120", "T-90", "T-60", "T-30", "T-14"]),
+});
+
+/**
+ * Create the task for one renewal playbook step (source "playbook" with its playbook key), so the
+ * step counts as covered. Idempotent: an existing task for the step is returned instead.
+ */
+export async function createPlaybookTask(input: unknown): Promise<ActionResult<Task>> {
+  const parsed = PlaybookTaskInput.safeParse(input);
+  if (!parsed.success) return invalid(parsed.error);
+  await requireWriter();
+  const repo = await getRepository();
+  const [partner, renewal] = await Promise.all([
+    repo.getPartner(parsed.data.partnerId),
+    repo.getRenewal(parsed.data.partnerId),
+  ]);
+  const step = RENEWAL_PLAYBOOK.find((s) => s.key === parsed.data.stepKey);
+  if (partner === null || renewal === null || step === undefined) {
+    return failure("This account has no open renewal.");
+  }
+  const stepDue = addDays(renewal.renewalDate, -step.daysBefore);
+  const task = await repo.addTask({
+    partnerId: partner.id,
+    ownerId: partner.ownerId,
+    title: `${step.title} · ${partner.name}`,
+    description: step.description,
+    // biome-ignore lint/complexity/useMathMinMax: ISO date strings, not numbers.
+    dueDate: stepDue < AS_OF ? AS_OF : stepDue,
+    remindAt: null,
+    priority: step.priority,
+    source: "playbook",
+    playbookKey: playbookKey(renewal.renewalDate, step),
+  });
+  revalidateWorkspace(task.partnerId);
+  return { ok: true, data: task, message: "Playbook task created" };
 }
