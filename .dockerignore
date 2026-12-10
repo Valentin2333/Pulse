@@ -1,0 +1,32 @@
+# Dependencies and build output are recreated inside the image
+node_modules
+.next
+out
+*.tsbuildinfo
+next-env.d.ts
+
+# VCS, editor and OS files
+.git
+.gitattributes
+.vscode
+.idea
+.DS_Store
+Thumbs.db
+
+# Secrets and deployment state: never sent to the build context
+.env
+.env.*
+.vercel
+
+# Tests, reports and docs not needed to build or run the app
+test-results
+playwright-report
+coverage
+e2e
+docs
+*.md
+
+# Deployment manifests and the Docker files themselves
+k8s
+Dockerfile
+.dockerignore

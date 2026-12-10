@@ -1,0 +1,25 @@
+# OPTIONAL, not in kustomization.yaml. Needs an ingress controller (ingress-nginx), e.g. on kind:
+#   kubectl apply -f https://kind.sigs.k8s.io/examples/ingress/deploy-ingress-nginx.yaml
+# (kind also needs ports 80/443 mapped on the node; the NodePort on localhost:8080 is simpler.)
+# Then: kubectl apply -f k8s/ingress.yaml and open http://pulse.localhost
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: pulse
+  namespace: pulse
+  labels:
+    app.kubernetes.io/name: pulse
+    app.kubernetes.io/instance: pulse
+spec:
+  ingressClassName: nginx
+  rules:
+    - host: pulse.localhost
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: pulse
+                port:
+                  name: http

@@ -1,0 +1,11 @@
+# kind create cluster --config k8s/kind-config.yaml
+# The Service's NodePort 30080 is published on the host, so the app is at http://localhost:8080.
+kind: Cluster
+apiVersion: kind.x-k8s.io/v1alpha4
+name: pulse
+nodes:
+  - role: control-plane
+    extraPortMappings:
+      - containerPort: 30080
+        hostPort: 8080
+        protocol: TCP
