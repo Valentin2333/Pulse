@@ -1,0 +1,21 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: pulse
+  labels:
+    app.kubernetes.io/name: pulse
+    app.kubernetes.io/instance: pulse
+    app.kubernetes.io/component: web
+spec:
+  # NodePort 30080 is mapped to localhost:8080 by k8s/kind-config.yaml.
+  type: NodePort
+  # component: web keeps the cron Job's pods (same name/instance labels) out of the endpoints.
+  selector:
+    app.kubernetes.io/name: pulse
+    app.kubernetes.io/instance: pulse
+    app.kubernetes.io/component: web
+  ports:
+    - name: http
+      port: 3000
+      targetPort: http
+      nodePort: 30080

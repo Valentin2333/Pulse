@@ -24,6 +24,7 @@ Pulse is the internal tool an Account Manager at a global stablecoin card-issuin
 - [Metric definitions](#metric-definitions)
 - [Architecture](#architecture)
 - [Run it locally](#run-it-locally)
+- [Run on Kubernetes (local)](#run-on-kubernetes-local)
 - [Quality](#quality)
 - [What's new in v2](#whats-new-in-v2)
 - [Why I built this](#why-i-built-this)
@@ -175,6 +176,8 @@ src/
   seed/                 deterministic data generator (60 partners, 6 team members, 12 months)
 supabase/migrations/    0001 core schema, 0002 AM workflow
 e2e/                    Playwright tests (desktop + mobile, axe accessibility)
+k8s/                    local Kubernetes manifests: Deployment, Service, CronJob, kustomization, kind config
+Dockerfile              standalone Next.js image, runs as non-root
 ```
 
 - **Next.js 16** app router with Server Components; client components only where there's interaction. **React 19** `useOptimistic` and `useTransition` make actions feel instant.
@@ -183,7 +186,7 @@ e2e/                    Playwright tests (desktop + mobile, axe accessibility)
 - **Two data sources, one interface.** With no environment variables the app runs on the in-memory seed ("fixture mode"). With Supabase configured, everything persists in Postgres with row-level security.
 - **Demo clock and personas.** `AS_OF` replaces the system clock; a cookie selects the acting team member. There are no passwords in the demo.
 
-**Stack:** Next.js 16 · React 19 · TypeScript (strict, no `any`) · Tailwind CSS 4 · Radix UI · cmdk · sonner · Recharts · zod · Supabase (Postgres, RLS, anonymous auth) · vitest · Playwright + axe · Biome · Vercel.
+**Stack:** Next.js 16 · React 19 · TypeScript (strict, no `any`) · Tailwind CSS 4 · Radix UI · cmdk · sonner · Recharts · zod · Supabase (Postgres, RLS, anonymous auth) · vitest · Playwright + axe · Biome · Vercel · Docker · Kubernetes (local).
 
 ## Run it locally
 
@@ -223,6 +226,51 @@ With no environment variables the app runs in **fixture mode**: the deterministi
 | `npm run e2e` | Playwright on desktop and mobile, including axe accessibility scans |
 | `npm run screenshots` | Regenerate the README screenshots |
 | `npm run seed` | Write the simulated dataset to Supabase |
+
+## Run on Kubernetes (local)
+
+The live demo stays on Vercel. This is a local cluster setup (kind or minikube) with the manifests in [`k8s/`](k8s).
+
+Requires Docker, kubectl, and kind or minikube.
+
+```bash
+kind create cluster --config k8s/kind-config.yaml      # cluster "pulse", NodePort 30080 → localhost:8080
+docker build -t pulse:local .
+kind load docker-image pulse:local --name pulse
+kubectl apply -f k8s/namespace.yaml
+kubectl -n pulse create secret generic pulse-secrets \
+  --from-literal=CRON_SECRET="$(openssl rand -hex 32)"
+kubectl apply -k k8s/
+kubectl -n pulse rollout status deploy/pulse
+```
+
+Open http://localhost:8080.
+
+If `kind create cluster` fails at "Starting control-plane" with a *cgroup v1 is deprecated* warning, Docker is on cgroup v1, which Kubernetes 1.35+ refuses. On Windows, quit Docker Desktop, run `wsl --update` and `wsl --shutdown`, then start Docker Desktop again (`docker info --format "{{.CgroupVersion}}"` should print `2`). Or add `--image kindest/node:v1.34.0` to the create command.
+
+In PowerShell, generate the secret first, e.g. `$s = [guid]::NewGuid().ToString("N") + [guid]::NewGuid().ToString("N")`, then pass `--from-literal=CRON_SECRET=$s`. Add `--from-literal=INGEST_API_KEY=...` to require your own API key; without it, fixture mode accepts `pulse_demo_key`. [`k8s/secret.example.yaml`](k8s/secret.example.yaml) shows the shape; real values are never committed.
+
+Run the renewal-playbook cron by hand:
+
+```bash
+kubectl -n pulse create job --from=cronjob/renewal-playbook manual-1
+kubectl -n pulse logs job/manual-1          # {"asOf":"2026-11-30","created":…}
+```
+
+**minikube:** `minikube start`, then `minikube image load pulse:local` instead of `kind load`, the same `kubectl` steps, and `minikube service -n pulse pulse` to open it.
+
+| Vercel | Kubernetes |
+|---|---|
+| Deployment | `Deployment` + `Service` (NodePort) |
+| Vercel Cron (`vercel.json`) | `CronJob` `renewal-playbook`, `0 6 * * *` UTC, curl with `Bearer $CRON_SECRET` |
+| Environment variables | `ConfigMap` `pulse-config` + `Secret` `pulse-secrets` |
+| Health | startup, readiness and liveness probes on `/api/health` |
+
+- **One replica.** In fixture mode the data lives in the pod's memory, so the Deployment stays at `replicas: 1`; a restart resets the demo. Scale out only in Supabase mode.
+- **Supabase mode.** `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY` are inlined at build time, so pass them as `docker build --build-arg` values, set `DATA_SOURCE: supabase` in [`k8s/configmap.yaml`](k8s/configmap.yaml), and add `SUPABASE_SERVICE_ROLE_KEY` and `INGEST_API_KEY` to the Secret.
+- **Ingress (optional).** [`k8s/ingress.yaml`](k8s/ingress.yaml) serves `pulse.localhost` through ingress-nginx; it needs an ingress controller installed first.
+
+Tear down with `kind delete cluster --name pulse` (or `minikube delete`).
 
 ## Quality
 

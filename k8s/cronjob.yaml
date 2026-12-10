@@ -1,0 +1,76 @@
+# Replaces Vercel Cron (vercel.json): calls the renewal-playbook route once a day.
+# The route is idempotent, so a re-run or manual run never duplicates tasks.
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: renewal-playbook
+  labels:
+    app.kubernetes.io/name: pulse
+    app.kubernetes.io/instance: pulse
+    app.kubernetes.io/component: cron
+spec:
+  schedule: "0 6 * * *"
+  # Vercel Cron schedules are UTC.
+  timeZone: Etc/UTC
+  concurrencyPolicy: Forbid
+  startingDeadlineSeconds: 600
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 2
+      activeDeadlineSeconds: 300
+      ttlSecondsAfterFinished: 86400
+      template:
+        metadata:
+          labels:
+            app.kubernetes.io/name: pulse
+            app.kubernetes.io/instance: pulse
+            app.kubernetes.io/component: cron
+        spec:
+          restartPolicy: Never
+          automountServiceAccountToken: false
+          securityContext:
+            runAsNonRoot: true
+            # curl_user in the curlimages/curl image.
+            runAsUser: 100
+            runAsGroup: 101
+            seccompProfile:
+              type: RuntimeDefault
+          containers:
+            - name: curl
+              image: curlimages/curl:8.11.1
+              imagePullPolicy: IfNotPresent
+              env:
+                - name: CRON_SECRET
+                  valueFrom:
+                    secretKeyRef:
+                      name: pulse-secrets
+                      key: CRON_SECRET
+              # The image's entrypoint is curl. $(CRON_SECRET) is expanded by Kubernetes at
+              # container start (no shell needed); the pod spec keeps only the placeholder.
+              # --fail turns an HTTP error (401, 500) into a non-zero exit -> failed Job.
+              args:
+                - --fail
+                - --silent
+                - --show-error
+                - --max-time
+                - "60"
+                - --retry
+                - "3"
+                - --retry-connrefused
+                - -H
+                - "Authorization: Bearer $(CRON_SECRET)"
+                - http://pulse.pulse.svc.cluster.local:3000/api/cron/renewal-playbook
+              resources:
+                requests:
+                  cpu: 10m
+                  memory: 16Mi
+                limits:
+                  cpu: 100m
+                  memory: 64Mi
+              securityContext:
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                capabilities:
+                  drop: ["ALL"]

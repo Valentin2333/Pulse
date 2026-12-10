@@ -1,0 +1,12 @@
+# Non-secret runtime settings. NEXT_PUBLIC_SUPABASE_* are NOT here: Next inlines them at build
+# time, so they are Docker build args (see README "Run on Kubernetes (local)").
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: pulse-config
+  labels:
+    app.kubernetes.io/name: pulse
+    app.kubernetes.io/component: web
+data:
+  # fixture = in-memory seed data, no database needed. supabase = Postgres (needs the build args).
+  DATA_SOURCE: fixture
